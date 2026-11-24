@@ -771,3 +771,27 @@ Notas para quien siga:
   `inv.mesa` suelto para contar gente.
 - Hay un aviso de hidratación en el plano (`Centro` de `Muebles.tsx`: un `cx` numérico no
   coincide entre servidor y cliente por decimales). Viene de antes y no afecta lo que se ve.
+
+---
+
+## 12. Rediseño (noviembre de 2026): lo que hay que respetar
+
+Reemplaza a las secciones 4 y 0.4 en lo que se contradigan.
+
+- **Siete secciones** (`SECCIONES` en `Panel.tsx`): Inicio, Invitados, Mesas, Tareas, El día,
+  Equipo, Presupuesto. Dos formas de ver lo mismo van en pestañas (Lista y Links, Sentar y
+  Salón, Por etapa y Por fecha), no como otra opción del menú. La pantalla va en el `#`.
+- **Tres colores** (arriba de `panel.css`): marca (el color del evento, oscuro), fondo, y
+  señal (naranja). La señal es sólo para lo que hay que resolver: si sale de `urgentes()` en
+  `logica.ts`, lleva señal; si no, no. Nada de otro color, tampoco en el plano (`plano.css`).
+- **Números en el menú**: sólo cantidad de cosas para resolver. Nunca totales.
+- **Botones de cada pantalla**: arriba a la derecha con `<AccionesVista>` (`Ranura.tsx`). Uno
+  solo lleno por pantalla.
+- **Superficie única**: `.pnl-tarjeta`. Las reglas `.tid ul`, `.tid p` del sitio pesan más que
+  una clase sola: si un relleno no se aplica, escribilo como `.pnl .pnl-loquesea`.
+- **Celular**: barra abajo con cuatro secciones y "Más". Entre 48 y 64rem, riel con ícono y
+  nombre. Desde 64rem, barra lateral completa que se puede achicar.
+- **Fechas**: usar `hoyISO()` y `diasHasta()`, que van en hora argentina. El servidor está en
+  UTC y de noche daba un día de más.
+- **Probar sin pisar datos**: `npx next build` y `VERCEL=1 npx next start -p 3056` (guarda en
+  memoria y no pide clave).
