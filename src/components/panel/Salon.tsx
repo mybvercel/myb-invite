@@ -72,6 +72,7 @@ const ATAJOS: [string, string][] = [
 ];
 
 export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambiar: Cambiar; seleccionInicial?: string }) {
+  const [vacioAlEntrar] = useState(doc.salon.elementos.length === 0);
   const [sel, setSel] = useState<Set<string>>(() => new Set(seleccionInicial ? [seleccionInicial] : []));
   const [zoom, setZoom] = useState(1);
   const [aviso, setAviso] = useState("");
@@ -223,7 +224,10 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
 
   return (
     <div className="pnl-seccion">
-      <Asistente doc={doc} cambiar={cambiar} />
+      <details className="pnl-tarjeta pnl-plegable" open={vacioAlEntrar}>
+        <summary>Contale cómo es el salón<span className="pnl-nota">Escribilo o dictalo: te muestro cómo queda antes de cambiar nada</span></summary>
+        <Asistente doc={doc} cambiar={cambiar} />
+      </details>
 
       <div className="pnl-salon__medidas">
         <label className="pnl-campo pnl-alta__corto">

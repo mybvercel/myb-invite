@@ -11,7 +11,7 @@ const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const jiti = createJiti(import.meta.url, { alias: { "@": path.join(raiz, "src") } });
 
 const { docVacio } = await jiti.import("../src/panel/tipos.ts");
-const { normalizar, sanearDoc, venceTarea, tareasAtrasadas, progresoChecklist, totalesPresupuesto, proximosPagos, rubrosSinCubrir, formatearMonto, ordenarMomentos, horaSiguiente, miembrosDe, asientos, ocupacion, ocupantes, porSentar, conMiembro, sentar, afinidadesRotas } = await jiti.import("../src/panel/logica.ts");
+const { normalizar, sanearDoc, venceTarea, tareasAtrasadas, progresoChecklist, totalesPresupuesto, proximosPagos, rubrosSinCubrir, formatearMonto, ordenarMomentos, horaSiguiente, miembrosDe, asientos, ocupacion, ocupantes, porSentar, conMiembro, sentar, afinidadesRotas, agenda, urgentes, hoyISO, diasHasta } = await jiti.import("../src/panel/logica.ts");
 const { generarIcs } = await jiti.import("../src/panel/ics.ts");
 const { aplicarPlantilla, momentosDe, PLANTILLAS } = await jiti.import("../src/panel/plantillas.ts");
 
@@ -197,6 +197,24 @@ igual("ics: día completo termina al otro día (fin de año)", ics.includes("DTS
 igual("ics: escapa comas, punto y coma y saltos", ics.includes("SUMMARY:Tarea: pagar\\, llamar\\; confirmar") && ics.includes("DESCRIPTION:Quién: Ana\\nMonto: $ 1.000"), true);
 igual("ics: el pago lleva aviso un día antes", ics.includes("TRIGGER:-P1D"), true);
 igual("ics: un solo aviso", (ics.match(/BEGIN:VALARM/g) ?? []).length, 1);
+
+// 10. Agenda y lo urgente.
+const masDias = (n) => new Date(Date.parse(hoyISO()) + n * 86400000).toISOString().slice(0, 10);
+const tr = (id, vence, hecha = false) => ({ id, titulo: id, hecha, hechaEl: "", etapa: "3m", vence, responsableId: null, rubro: null, notas: "", origen: "manual" });
+const pg = (id, vence, pagado = false) => ({ id, rubro: "salon", responsableId: null, concepto: id, monto: 100, moneda: "ARS", vence, pagado, pagadoEl: "" });
+const du = { ...docVacio(), tareas: [tr("vieja", masDias(-2)), tr("hecha", masDias(-5), true), tr("futura", masDias(4))], pagos: [pg("vencido", masDias(-1)), pg("pagado", masDias(-9), true), pg("hoy", masDias(0))] };
+igual("agenda en orden", agenda(du, null).map((i) => i.id), ["pagado", "hecha", "vieja", "vencido", "hoy", "futura"]);
+igual("lo que vence hoy no está atrasado", agenda(du, null).filter((i) => i.atrasado).map((i) => i.id), ["vieja", "vencido"]);
+igual("urgente: pago vencido y tarea atrasada, nada más", urgentes(du, null, "").map((u) => [u.seccion, u.detalle]), [["presupuesto", "Venció ayer"], ["tareas", "Venció hace 2 días"]]);
+igual("muchas tareas atrasadas se juntan en una", urgentes({ ...docVacio(), tareas: [1, 2, 3, 4, 5].map((n) => tr("t" + n, masDias(-n))) }, null, "").map((u) => u.texto), ["5 tareas atrasadas"]);
+const conPend = { ...docVacio(), invitados: [fila("z", "Zoe", 3, { estado: "pendiente" })] };
+igual("límite lejano no es urgente", urgentes(conPend, null, masDias(20)).length, 0);
+igual("límite cerca sí", urgentes(conPend, null, masDias(3))[0].detalle, "Quedan 3 días para confirmar");
+igual("límite pasado", urgentes(conPend, null, masDias(-1))[0].detalle, "Ya pasó la fecha para confirmar");
+const pasada = { ...docVacio(), salon: { ancho: 20, largo: 20, elementos: [mesaEl("m1", 4)] }, invitados: [fila("a", "Ana", 6, { mesa: "m1" })] };
+igual("mesa pasada es urgente", urgentes(pasada, null, "").map((u) => u.detalle), ["Hay que mover a 2"]);
+igual("panel vacío: nada urgente", urgentes(docVacio(), null, "").length, 0);
+igual("días hasta hoy", diasHasta(new Date(...hoyISO().split("-").map((n, i) => Number(n) - (i === 1 ? 1 : 0)))), 0);
 
 // 7. Rubros sin cubrir.
 const sc = docVacio();

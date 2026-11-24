@@ -1051,7 +1051,12 @@ export function venceTarea(t: Tarea, evento: Date | null): string {
   return aISO(f);
 }
 
-export const hoyISO = () => aISO(new Date());
+/** Hoy, siempre en hora argentina: el servidor está en UTC y de noche ya
+    cree que es mañana. */
+export const hoyISO = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Cordoba" }).format(new Date());
+
+/** Días de calendario hasta una fecha. Negativo si ya pasó. */
+export const diasHasta = (f: Date) => Math.round((Date.parse(aISO(f)) - Date.parse(hoyISO())) / 86_400_000);
 
 export function tareasAtrasadas(tareas: Tarea[], evento: Date | null) {
   const hoy = hoyISO();
@@ -1133,4 +1138,115 @@ export function horaSiguiente(ms: Momento[]) {
   const [h, m] = ult.hora.split(":").map(Number);
   const t = (h * 60 + m + 30) % (24 * 60);
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+}
+
+/* ── Agenda: todo lo que tiene fecha ─────────────────────────── */
+
+export type ItemAgenda = {
+  clave: string;
+  id: string;
+  fecha: string;
+  tipo: "tarea" | "pago" | "evento";
+  titulo: string;
+  quien: string;
+  hecho: boolean;
+  atrasado: boolean;
+  monto?: string;
+};
+
+/** Tareas y pagos con fecha, y el día del evento, en orden. */
+export function agenda(doc: DocPanel, evento: Date | null): ItemAgenda[] {
+  const hoy = hoyISO();
+  const nombre = new Map(doc.equipo.map((r) => [r.id, r.nombre]));
+  const lista: ItemAgenda[] = [];
+
+  for (const t of doc.tareas) {
+    const fecha = venceTarea(t, evento);
+    if (!fecha) continue;
+    lista.push({ clave: `t${t.id}`, id: t.id, fecha, tipo: "tarea", titulo: t.titulo || "Sin título", quien: nombre.get(t.responsableId ?? "") ?? "", hecho: t.hecha, atrasado: !t.hecha && fecha < hoy });
+  }
+  for (const p of doc.pagos) {
+    if (!p.vence) continue;
+    const quien = nombre.get(p.responsableId ?? "") ?? RUBROS.find((r) => r.id === p.rubro)?.nombre ?? "";
+    lista.push({ clave: `p${p.id}`, id: p.id, fecha: p.vence, tipo: "pago", titulo: p.concepto || "Pago", quien, hecho: p.pagado, atrasado: pagoVencido(p), monto: formatearMonto(p.monto, p.moneda) });
+  }
+  if (evento) lista.push({ clave: "evento", id: "evento", fecha: aISO(evento), tipo: "evento", titulo: "El evento", quien: "", hecho: false, atrasado: false });
+
+  return lista.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.tipo.localeCompare(b.tipo));
+}
+
+/* ── Lo urgente ──────────────────────────────────────────────────
+   Lo único que el panel marca con el color de alerta. Si algo está acá es
+   porque se puede resolver hoy y empeora si se deja. */
+
+export type Urgente = {
+  id: string;
+  seccion: "invitados" | "mesas" | "tareas" | "presupuesto";
+  /** A qué pantalla lleva el botón. */
+  vista: "invitados" | "mesas" | "salon" | "tareas" | "presupuesto";
+  texto: string;
+  detalle: string;
+  accion: string;
+};
+
+const dias = (desde: string, hasta: string) => Math.round((Date.parse(hasta) - Date.parse(desde)) / 86_400_000);
+const hace = (iso: string) => {
+  const d = dias(iso, hoyISO());
+  return d <= 0 ? "hoy" : d === 1 ? "ayer" : `hace ${d} días`;
+};
+
+/** `limite`: hasta cuándo pueden confirmar, "AAAA-MM-DD" o "". */
+export function urgentes(doc: DocPanel, evento: Date | null, limite: string): Urgente[] {
+  const lista: Urgente[] = [];
+  const m = metricas(doc);
+  const nombre = new Map(doc.equipo.map((r) => [r.id, r.nombre]));
+
+  for (const p of proximosPagos(doc.pagos).filter(pagoVencido)) {
+    const quien = nombre.get(p.responsableId ?? "") ?? RUBROS.find((r) => r.id === p.rubro)?.nombre ?? "";
+    lista.push({ id: `p${p.id}`, seccion: "presupuesto", vista: "presupuesto", texto: `${p.concepto || "Pago"} de ${quien}: ${formatearMonto(p.monto, p.moneda)}`, detalle: `Venció ${hace(p.vence)}`, accion: "Ver pago" });
+  }
+
+  const tarde = tareasAtrasadas(doc.tareas, evento);
+  // Muchas atrasadas juntas se cuentan: la lista entera está en Tareas.
+  if (tarde.length > 3) {
+    lista.push({ id: "tareas", seccion: "tareas", vista: "tareas", texto: `${tarde.length} tareas atrasadas`, detalle: `${tarde.slice(0, 2).map((t) => t.titulo).join(", ")} y ${tarde.length - 2} más`, accion: "Ver tareas" });
+  } else {
+    for (const t of tarde) lista.push({ id: `t${t.id}`, seccion: "tareas", vista: "tareas", texto: t.titulo, detalle: `Venció ${hace(venceTarea(t, evento))}`, accion: "Ver tarea" });
+  }
+
+  if (limite && m.pendientes > 0) {
+    const faltan = dias(hoyISO(), limite);
+    if (faltan <= 7) {
+      lista.push({
+        id: "limite",
+        seccion: "invitados",
+        vista: "invitados",
+        texto: `${m.pendientes} ${m.pendientes === 1 ? "persona no respondió" : "personas no respondieron"}`,
+        detalle: faltan < 0 ? "Ya pasó la fecha para confirmar" : faltan === 0 ? "Hoy es el último día para confirmar" : `${faltan === 1 ? "Queda 1 día" : `Quedan ${faltan} días`} para confirmar`,
+        accion: "Ver quiénes",
+      });
+    }
+  }
+
+  const ocup = ocupacion(doc.invitados);
+  for (const mesa of doc.salon.elementos) {
+    if (mesa.tipo !== "mesa") continue;
+    const n = ocup.get(mesa.id) ?? 0;
+    const cap = mesa.capacidad ?? 0;
+    if (n > cap) lista.push({ id: `m${mesa.id}`, seccion: "mesas", vista: "mesas", texto: `${mesa.nombre} tiene ${n} personas y ${cap} sillas`, detalle: `Hay que mover a ${n - cap}`, accion: "Ver mesa" });
+  }
+
+  for (const r of afinidadesRotas(doc)) {
+    if (r.af.tipo !== "separados") continue;
+    const mesa = doc.salon.elementos.find((e) => e.id === r.mesa)?.nombre ?? "la misma mesa";
+    lista.push({ id: `a${r.af.id}`, seccion: "mesas", vista: "mesas", texto: `${r.a.nombre} y ${r.b.nombre} están en ${mesa}`, detalle: "Marcaste que no se sienten juntos", accion: "Ver mesa" });
+  }
+
+  const nuevasSinLugar = novedades(doc).filter((i) => i.estado === "confirmado" && !i.mesa && porSentar(i) > 0);
+  if (m.mesas > 0 && nuevasSinLugar.length) {
+    const n = nuevasSinLugar.reduce((t, i) => t + porSentar(i), 0);
+    lista.push({ id: "sinlugar", seccion: "mesas", vista: "mesas", texto: `${n} ${n === 1 ? "persona confirmó y no tiene" : "personas confirmaron y no tienen"} mesa`, detalle: nuevasSinLugar.slice(0, 3).map((i) => i.nombre).join(", "), accion: "Ubicar" });
+  }
+
+  return lista;
 }

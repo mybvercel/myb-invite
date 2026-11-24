@@ -4,8 +4,10 @@ import { useMemo, useRef, useState } from "react";
 import { COMIDAS } from "@/lib/rsvp-comun";
 import { avisos, esperadas, idNuevo, metricas, miembrosDe, norm, ocupacion, porSentar, posiblesDuplicados } from "@/panel/logica";
 import { ESTADOS, type Afinidad, type DocPanel, type Estado, type Invitado } from "@/panel/tipos";
+import { Icono } from "./iconos";
 import type { Cambiar } from "./Panel";
 import { Avisos, Cifra } from "./piezas";
+import { AccionesVista } from "./Ranura";
 
 type Props = {
   doc: DocPanel;
@@ -77,6 +79,7 @@ export function Invitados({ doc, cambiar, completo, nombres, enlaceInvitacion }:
   const [orden, setOrden] = useState<Orden>("grupo");
   const [abierto, setAbierto] = useState<string | null>(null);
   const [pegando, setPegando] = useState(false);
+  const [sumando, setSumando] = useState(doc.invitados.length === 0);
 
   const m = metricas(doc);
   const mesas = doc.salon.elementos.filter((e) => e.tipo === "mesa");
@@ -86,6 +89,13 @@ export function Invitados({ doc, cambiar, completo, nombres, enlaceInvitacion }:
     [doc.invitados],
   );
   const duplicados = posiblesDuplicados(doc.invitados);
+
+  /** Filas que no comparten grupo con nadie: no llevan encabezado propio. */
+  const solos = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const i of doc.invitados) n.set(i.grupo.trim(), (n.get(i.grupo.trim()) ?? 0) + 1);
+    return new Set(doc.invitados.filter((i) => !i.grupo.trim() || n.get(i.grupo.trim()) === 1).map((i) => i.id));
+  }, [doc.invitados]);
 
   const visibles = useMemo(() => {
     const q = norm(busqueda);
@@ -98,9 +108,11 @@ export function Invitados({ doc, cambiar, completo, nombres, enlaceInvitacion }:
       if (orden === "nombre") return a.nombre.localeCompare(b.nombre);
       if (orden === "estado") return rango[a.estado] - rango[b.estado] || a.nombre.localeCompare(b.nombre);
       if (orden === "reciente") return (b.rsvp ?? "").localeCompare(a.rsvp ?? "");
-      return (a.grupo.trim() || "~").localeCompare(b.grupo.trim() || "~") || a.nombre.localeCompare(b.nombre);
+      // Primero los grupos de varias filas; las familias de una sola fila van juntas al final.
+      const suelta = (i: Invitado) => Number(solos.has(i.id));
+      return suelta(a) - suelta(b) || (suelta(a) ? 0 : a.grupo.trim().localeCompare(b.grupo.trim())) || a.nombre.localeCompare(b.nombre);
     });
-  }, [doc.invitados, busqueda, filtro, orden]);
+  }, [doc.invitados, busqueda, filtro, orden, solos]);
 
   /* ── Acciones ──────────────────────────────────────────────── */
 
@@ -164,7 +176,7 @@ export function Invitados({ doc, cambiar, completo, nombres, enlaceInvitacion }:
     { id: "confirmado", nombre: "Confirmados", n: doc.invitados.filter((i) => i.estado === "confirmado").length },
     { id: "pendiente", nombre: "Sin respuesta", n: doc.invitados.filter((i) => i.estado === "pendiente").length },
     { id: "no-viene", nombre: "No vienen", n: doc.invitados.filter((i) => i.estado === "no-viene").length },
-    ...(completo && mesas.length ? [{ id: "sin-mesa" as Filtro, nombre: "Sin mesa", n: doc.invitados.filter((i) => !i.mesa && i.estado !== "no-viene").length }] : []),
+    ...(completo && mesas.length ? [{ id: "sin-mesa" as Filtro, nombre: "Sin mesa", n: doc.invitados.filter((i) => !i.mesa && porSentar(i) > 0).length }] : []),
   ];
 
   return (
@@ -196,7 +208,12 @@ export function Invitados({ doc, cambiar, completo, nombres, enlaceInvitacion }:
         </ul>
       )}
 
-      <Alta grupos={grupos} onAgregar={(i) => agregar([i])} onPegar={() => setPegando(true)} />
+      <AccionesVista>
+        <button className="pnl-btn" onClick={() => setPegando(!pegando)} aria-expanded={pegando}>Pegar lista</button>
+        <button className="pnl-btn pnl-btn--lleno" onClick={() => setSumando(!sumando)} aria-expanded={sumando}><Icono n="sumar" />Invitado</button>
+      </AccionesVista>
+
+      {sumando && <Alta grupos={grupos} onAgregar={(i) => agregar([i])} onCerrar={() => setSumando(false)} />}
 
       {pegando && <Pegar onCerrar={() => setPegando(false)} onAgregar={(l) => { agregar(l); setPegando(false); }} />}
 
@@ -233,15 +250,16 @@ export function Invitados({ doc, cambiar, completo, nombres, enlaceInvitacion }:
             Cargá a mano o pegá la lista que ya tenés en WhatsApp o Excel. Los que confirmen por la invitación aparecen
             solos, y si ya estaban cargados se actualiza su fila.
           </p>
+          <button className="pnl-btn pnl-btn--lleno" onClick={() => setPegando(true)}>Pegar mi lista</button>
         </div>
       ) : visibles.length === 0 ? (
         <p className="pnl-nota pnl-nota--centro">Nadie coincide con ese filtro.</p>
       ) : (
-        <div className={`pnl-tabla${completo ? " pnl-tabla--mesa" : ""}`} role="table" aria-label="Invitados">
+        <div className={`pnl-tabla${completo ? " pnl-tabla--mesa" : ""}${orden === "grupo" ? " pnl-tabla--agrupada" : ""}`} role="table" aria-label="Invitados">
           <div className="pnl-tabla__cabeza" role="row">
             <span role="columnheader">Nombre</span>
             <span role="columnheader">Grupo</span>
-            <span role="columnheader" className="pnl-der">Pers.</span>
+            <span role="columnheader" className="pnl-der">Personas</span>
             <span role="columnheader">Estado</span>
             {completo && <span role="columnheader">Mesa</span>}
             <span role="columnheader">Contacto</span>
@@ -249,15 +267,17 @@ export function Invitados({ doc, cambiar, completo, nombres, enlaceInvitacion }:
 
           {visibles.map((i, n) => {
             const g = i.grupo.trim();
-            const cabecera = orden === "grupo" && (n === 0 || visibles[n - 1].grupo.trim() !== g);
-            const totalGrupo = cabecera ? visibles.filter((x) => x.grupo.trim() === g).reduce((t, x) => t + esperadas(x), 0) : 0;
+            const deGrupo = (x: Invitado) => (solos.has(x.id) ? "" : x.grupo.trim());
+            const grupo = deGrupo(i);
+            const cabecera = orden === "grupo" && (n === 0 || deGrupo(visibles[n - 1]) !== grupo) && (grupo !== "" || n > 0);
+            const totalGrupo = cabecera ? visibles.filter((x) => deGrupo(x) === grupo).reduce((t, x) => t + esperadas(x), 0) : 0;
             const wa = whatsapp(i);
 
             return (
               <div key={i.id} className="pnl-tabla__bloque">
                 {cabecera && (
                   <div className="pnl-tabla__grupo" role="row">
-                    <span>{g || "Sin grupo"}</span>
+                    <span>{grupo || "Familias y personas sueltas"}</span>
                     <span className="pnl-num">{totalGrupo} {totalGrupo === 1 ? "persona" : "personas"}</span>
                   </div>
                 )}
@@ -277,7 +297,7 @@ export function Invitados({ doc, cambiar, completo, nombres, enlaceInvitacion }:
                   <span role="cell" className="pnl-der pnl-num">{i.personas}</span>
                   <span role="cell">
                     <select
-                      className={`pnl-estado pnl-estado--${i.estado}`}
+                      className={`pnl-celda pnl-celda--${i.estado}`}
                       value={i.estado}
                       onChange={(e) => editar(i.id, { estado: e.target.value as Estado, ...(e.target.value === "no-viene" ? { mesa: null } : {}) })}
                       aria-label={`Estado de ${i.nombre}`}
@@ -290,7 +310,7 @@ export function Invitados({ doc, cambiar, completo, nombres, enlaceInvitacion }:
                   {completo && (
                     <span role="cell">
                       <select
-                        className="pnl-estado"
+                        className="pnl-celda"
                         value={i.mesa ?? ""}
                         disabled={i.estado === "no-viene"}
                         onChange={(e) => editar(i.id, { mesa: e.target.value || null })}
@@ -346,7 +366,7 @@ export function Invitados({ doc, cambiar, completo, nombres, enlaceInvitacion }:
    Pensada para cargar una familia entera de corrido: después de agregar, el
    foco vuelve al nombre y el grupo queda puesto. */
 
-function Alta({ grupos, onAgregar, onPegar }: { grupos: string[]; onAgregar: (i: Invitado) => void; onPegar: () => void }) {
+function Alta({ grupos, onAgregar, onCerrar }: { grupos: string[]; onAgregar: (i: Invitado) => void; onCerrar: () => void }) {
   const [nombre, setNombre] = useState("");
   const [grupo, setGrupo] = useState("");
   const [personas, setPersonas] = useState(1);
@@ -386,7 +406,7 @@ function Alta({ grupos, onAgregar, onPegar }: { grupos: string[]; onAgregar: (i:
       </label>
       <div className="pnl-alta__botones">
         <button className="pnl-btn pnl-btn--lleno" type="submit">Agregar</button>
-        <button className="pnl-btn" type="button" onClick={onPegar}>Pegar lista</button>
+        <button className="pnl-btn" type="button" onClick={onCerrar}>Cerrar</button>
       </div>
     </form>
   );

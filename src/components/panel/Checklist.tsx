@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 import { hoyISO, idNuevo, progresoChecklist, venceTarea } from "@/panel/logica";
 import { aplicarPlantilla, PLANTILLAS } from "@/panel/plantillas";
 import { ETAPAS, nombreRubro, RUBROS, type DocPanel, type Etapa, type Plantilla, type Responsable, type Rubro, type Tarea } from "@/panel/tipos";
+import { Icono } from "./iconos";
 import type { Cambiar } from "./Panel";
+import { AccionesVista } from "./Ranura";
 
 type Filtro = "todas" | "pendientes" | "atrasadas";
 
@@ -18,7 +20,9 @@ function corta(iso: string) {
 }
 
 export function Checklist({ doc, cambiar, evento }: { doc: DocPanel; cambiar: Cambiar; evento: Date | null }) {
-  const [filtro, setFiltro] = useState<Filtro>("todas");
+  const [filtro, setFiltro] = useState<Filtro>("pendientes");
+  /** Lo que se tildó recién no desaparece de la vista hasta cambiar de filtro. */
+  const [recien, setRecien] = useState<Set<string>>(new Set());
   const [abierta, setAbierta] = useState<string | null>(null);
   const [titulo, setTitulo] = useState("");
   const [etapaNueva, setEtapaNueva] = useState<Etapa>("3m");
@@ -34,8 +38,15 @@ export function Checklist({ doc, cambiar, evento }: { doc: DocPanel; cambiar: Ca
   const editar = (id: string, cambio: Partial<Tarea>, clave?: string) =>
     cambiar((d) => ({ ...d, tareas: d.tareas.map((t) => (t.id === id ? { ...t, ...cambio } : t)) }), clave);
 
-  const tildar = (t: Tarea) =>
+  const tildar = (t: Tarea) => {
+    setRecien((r) => new Set(r).add(t.id));
     editar(t.id, { hecha: !t.hecha, hechaEl: t.hecha ? "" : new Date().toISOString() });
+  };
+
+  const filtrar = (f: Filtro) => {
+    setRecien(new Set());
+    setFiltro(f);
+  };
 
   const agregar = () => {
     const t = titulo.trim();
@@ -57,7 +68,7 @@ export function Checklist({ doc, cambiar, evento }: { doc: DocPanel; cambiar: Ca
   if (doc.tareas.length === 0) {
     return (
       <div className="pnl-seccion">
-        <section className="pnl-resumen__bloque">
+        <section className="pnl-tarjeta">
           <h2 className="pnl-h2">Armá tu checklist</h2>
           <p className="pnl-nota">
             Elegí qué evento organizás y te cargo una lista de arranque, con lo que suele hacer falta y cuándo. Después
@@ -90,53 +101,41 @@ export function Checklist({ doc, cambiar, evento }: { doc: DocPanel; cambiar: Ca
 
   /* ── La lista ─────────────────────────────────────────────── */
 
-  const visibles = doc.tareas.filter((t) => (filtro === "todas" ? true : filtro === "pendientes" ? !t.hecha : atrasada(t)));
+  const visibles = doc.tareas.filter((t) => (filtro === "todas" || recien.has(t.id) ? true : filtro === "pendientes" ? !t.hecha : atrasada(t)));
   const grupos = ETAPAS.map((e) => ({ etapa: e, tareas: visibles.filter((t) => t.etapa === e.id) })).filter((g) => g.tareas.length > 0);
 
   return (
-    <div className="pnl-seccion pnl-checklist">
-      <section className="pnl-checklist__progreso">
-        <div className="pnl-h2-fila">
-          <p className="pnl-checklist__cuenta">
-            <b className="pnl-num">{p.hechas}</b> de <span className="pnl-num">{p.total}</span> hechas
-          </p>
-          <span className="pnl-num pnl-tenue">{p.pct}%</span>
-        </div>
-        <div className="pnl-barra" role="img" aria-label={`${p.pct}% del checklist hecho`}>
-          <span className="pnl-barra__si" style={{ width: `${p.pct}%` }} />
-        </div>
-      </section>
-
-      <div className="pnl-checklist__barra">
+    <div className="pnl-seccion pnl-angosta">
+      <div className="pnl-herramientas">
         <div className="pnl-filtros" role="group" aria-label="Filtrar tareas">
-          <button aria-pressed={filtro === "todas"} onClick={() => setFiltro("todas")}>Todas</button>
-          <button aria-pressed={filtro === "pendientes"} onClick={() => setFiltro("pendientes")}>Pendientes</button>
-          <button aria-pressed={filtro === "atrasadas"} onClick={() => setFiltro("atrasadas")} disabled={!cuantasAtrasadas}>
-            Atrasadas{cuantasAtrasadas ? ` ${cuantasAtrasadas}` : ""}
+          <button aria-pressed={filtro === "pendientes"} onClick={() => filtrar("pendientes")}>Pendientes <span className="pnl-num">{p.total - p.hechas}</span></button>
+          <button aria-pressed={filtro === "atrasadas"} onClick={() => filtrar("atrasadas")} disabled={!cuantasAtrasadas}>
+            Atrasadas {cuantasAtrasadas > 0 && <span className="pnl-cuenta">{cuantasAtrasadas}</span>}
           </button>
+          <button aria-pressed={filtro === "todas"} onClick={() => filtrar("todas")}>Todas <span className="pnl-num">{p.total}</span></button>
         </div>
-        <label className="pnl-checklist__plantilla">
-          <span className="pnl-tenue">Sumar tareas de</span>
-          <select
-            className="pnl-select"
-            value=""
-            onChange={(e) => e.target.value && cargar(e.target.value as Plantilla)}
-            aria-label="Sumar las tareas de una plantilla"
-          >
-            <option value="">una plantilla…</option>
-            {PLANTILLAS.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
-          </select>
-        </label>
+        <div className="pnl-progreso">
+          <span className="pnl-barra" role="img" aria-label={`${p.pct}% del checklist hecho`}><span className="pnl-barra__si" style={{ transform: `scaleX(${p.pct / 100})` }} /></span>
+          <span className="pnl-nota pnl-num">{p.hechas} de {p.total} hechas</span>
+        </div>
       </div>
 
+      <AccionesVista>
+        <select className="pnl-select" value="" onChange={(e) => e.target.value && cargar(e.target.value as Plantilla)} aria-label="Sumar las tareas de una plantilla">
+          <option value="">Plantillas</option>
+          {PLANTILLAS.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
+        </select>
+      </AccionesVista>
+
       <form
-        className="pnl-checklist__alta"
+        className="pnl-rapida"
         onSubmit={(e) => {
           e.preventDefault();
           agregar();
         }}
       >
-        <input className="pnl-buscar" value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Agregar una tarea" maxLength={140} aria-label="Nueva tarea" />
+        <Icono n="sumar" />
+        <input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Agregar una tarea" maxLength={140} aria-label="Nueva tarea" />
         <select className="pnl-select" value={etapaNueva} onChange={(e) => setEtapaNueva(e.target.value as Etapa)} aria-label="Cuándo hay que hacerla">
           {ETAPAS.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
         </select>
@@ -149,8 +148,8 @@ export function Checklist({ doc, cambiar, evento }: { doc: DocPanel; cambiar: Ca
         const hechas = doc.tareas.filter((t) => t.etapa === etapa.id && t.hecha).length;
         const total = doc.tareas.filter((t) => t.etapa === etapa.id).length;
         return (
-          <section key={etapa.id} className="pnl-etapa" aria-label={etapa.nombre}>
-            <div className="pnl-h2-fila">
+          <section key={etapa.id} className="pnl-tarjeta pnl-etapa" aria-label={etapa.nombre}>
+            <div className="pnl-tarjeta__cabeza">
               <h2 className="pnl-h2">{etapa.nombre}</h2>
               <span className="pnl-num pnl-tenue">{hechas}/{total}</span>
             </div>
@@ -174,7 +173,7 @@ export function Checklist({ doc, cambiar, evento }: { doc: DocPanel; cambiar: Ca
                       </button>
                       <span className={`pnl-tarea__fecha pnl-num${tarde ? " es-tarde" : ""}`}>
                         {t.hecha && t.hechaEl ? `hecha ${corta(t.hechaEl.slice(0, 10))}` : v ? corta(v) : ""}
-                        {tarde && <span className="pnl-tarea__tarde"> atrasada</span>}
+                        
                       </span>
                     </div>
                     {abierta === t.id && (

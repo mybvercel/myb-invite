@@ -54,106 +54,87 @@ export function Presupuesto({ doc, cambiar }: { doc: DocPanel; cambiar: Cambiar 
   const faltaEnPesos = doc.presupuesto.dolar > 0 ? t.ARS.falta + t.USD.falta * doc.presupuesto.dolar : 0;
 
   return (
-    <div className="pnl-seccion pnl-presupuesto">
-      {mostrar.map((m) => {
-        const x = t[m];
-        const pct = x.comprometido ? Math.min(100, Math.round((x.pagado / x.comprometido) * 100)) : 0;
-        const delTope = x.tope ? Math.round((x.comprometido / x.tope) * 100) : 0;
-        return (
-          <section key={m} className="pnl-moneda" aria-label={NOMBRE_MONEDA[m]}>
-            <div className="pnl-h2-fila">
-              <h2 className="pnl-h2">{NOMBRE_MONEDA[m]}</h2>
-              <label className="pnl-moneda__tope">
-                <span className="pnl-tenue">Tope</span>
-                <input
-                  className="pnl-input-chico pnl-num"
-                  inputMode="numeric"
-                  value={miles(x.tope)}
-                  placeholder="Sin tope"
-                  onChange={(e) => tope(m, numero(e.target.value))}
-                  aria-label={`Tope en ${NOMBRE_MONEDA[m].toLowerCase()}`}
-                />
-              </label>
-            </div>
-            <div className="pnl-cifras pnl-cifras--chicas pnl-cifras--tres">
-              <div className="pnl-cifra"><span className="pnl-cifra__valor">{formatearMonto(x.comprometido, m)}</span><span className="pnl-cifra__etiqueta">Comprometido</span></div>
-              <div className="pnl-cifra pnl-cifra--fuerte"><span className="pnl-cifra__valor">{formatearMonto(x.pagado, m)}</span><span className="pnl-cifra__etiqueta">Pagado</span></div>
-              <div className="pnl-cifra"><span className="pnl-cifra__valor">{formatearMonto(x.falta, m)}</span><span className="pnl-cifra__etiqueta">Falta pagar</span></div>
-            </div>
-            {x.comprometido > 0 && (
-              <div className="pnl-barra" role="img" aria-label={`${pct}% pagado`}>
-                <span className="pnl-barra__si" style={{ width: `${pct}%` }} />
-              </div>
-            )}
-            {x.tope > 0 && (
-              <p className={`pnl-nota pnl-num${delTope > 100 ? " pnl-error" : ""}`}>
-                {delTope > 100 ? `Te pasás del tope por ${formatearMonto(x.comprometido - x.tope, m)}` : `Usás el ${delTope}% del tope · quedan ${formatearMonto(x.tope - x.comprometido, m)}`}
-              </p>
-            )}
-          </section>
-        );
-      })}
-
-      <section className="pnl-resumen__bloque">
-        <div className="pnl-h2-fila">
-          <h2 className="pnl-h2">Dólar de referencia</h2>
-          <input
-            className="pnl-input-chico pnl-num"
-            inputMode="numeric"
-            value={miles(doc.presupuesto.dolar)}
-            placeholder="No sumar"
-            onChange={(e) => cambiar((d) => ({ ...d, presupuesto: { ...d.presupuesto, dolar: numero(e.target.value) } }), "dolar")}
-            aria-label="Cuántos pesos vale un dólar"
-          />
-        </div>
-        <p className="pnl-nota pnl-num">
-          {enPesos > 0
-            ? `Todo en pesos: ${formatearMonto(enPesos, "ARS")} comprometidos · ${formatearMonto(faltaEnPesos, "ARS")} por pagar`
-            : "Si cargás cuántos pesos vale un dólar, te muestro el total de todo en pesos."}
-        </p>
-      </section>
-
-      <section className="pnl-resumen__bloque">
-        <h2 className="pnl-h2">Próximos pagos</h2>
-        {vencimientos.length === 0 ? (
-          <p className="pnl-nota">No hay pagos pendientes. Cuando elijas una cotización, armá su plan de pagos.</p>
-        ) : (
-          <ul className="pnl-vencimientos">
-            {vencimientos.slice(0, 6).map((p) => (
-              <li key={p.id}>
-                <span className={`pnl-vencimientos__fecha pnl-num${pagoVencido(p) ? " es-tarde" : ""}`}>{corta(p.vence)}</span>
-                <span className="pnl-vencimientos__que">
-                  {p.concepto || "Pago"}
-                  <span className="pnl-tenue"> · {p.responsableId ? nombreResp.get(p.responsableId) : nombreRubro(p.rubro)}</span>
+    <div className="pnl-seccion">
+      <div className="pnl-plata">
+        <div className="pnl-plata__monedas">
+          {mostrar.map((m) => {
+            const x = t[m];
+            const base = Math.max(x.comprometido, x.tope, 1);
+            return (
+              <section key={m} className="pnl-tarjeta pnl-moneda" aria-label={NOMBRE_MONEDA[m]}>
+                <div className="pnl-tarjeta__cabeza">
+                  <h2 className="pnl-h2">{NOMBRE_MONEDA[m]}</h2>
+                  <label className="pnl-moneda__tope">
+                    Tope
+                    <input inputMode="numeric" value={miles(x.tope)} placeholder="sin tope" onChange={(e) => tope(m, numero(e.target.value))} aria-label={`Tope en ${NOMBRE_MONEDA[m].toLowerCase()}`} />
+                  </label>
+                </div>
+                <p className="pnl-moneda__falta"><b>{formatearMonto(x.falta, m)}</b> por pagar</p>
+                {/* La barra entera es el tope: lo pagado, lo comprometido y lo que queda. */}
+                <span className="pnl-barra pnl-barra--gruesa" role="img" aria-label={`Pagado ${formatearMonto(x.pagado, m)} de ${formatearMonto(x.comprometido, m)}`}>
+                  <span className="pnl-barra__medio" style={{ transform: `scaleX(${x.comprometido / base})` }} />
+                  <span className="pnl-barra__si" style={{ transform: `scaleX(${Math.min(1, x.pagado / base)})` }} />
                 </span>
-                <span className="pnl-num">{formatearMonto(p.monto, p.moneda)}</span>
-                <button className="pnl-enlace" onClick={() => marcarPagado(p.id)}>Marcar pagado</button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                <dl className="pnl-moneda__datos">
+                  <div><dt><i className="es-pagado" />Pagado</dt><dd>{formatearMonto(x.pagado, m)}</dd></div>
+                  <div><dt><i className="es-comprometido" />Comprometido</dt><dd>{formatearMonto(x.comprometido, m)}</dd></div>
+                  {x.tope > 0 && (
+                    <div className={x.comprometido > x.tope ? "pnl-tarde" : ""}><dt><i />{x.comprometido > x.tope ? "Te pasás por" : "Queda del tope"}</dt><dd>{formatearMonto(Math.abs(x.tope - x.comprometido), m)}</dd></div>
+                  )}
+                </dl>
+              </section>
+            );
+          })}
+          <div className="pnl-dolar">
+            <label>
+              Dólar de referencia
+              <input inputMode="numeric" value={miles(doc.presupuesto.dolar)} placeholder="sin sumar" onChange={(e) => cambiar((d) => ({ ...d, presupuesto: { ...d.presupuesto, dolar: numero(e.target.value) } }), "dolar")} />
+            </label>
+            <span>{enPesos > 0 ? <>Todo en pesos: <b>{formatearMonto(faltaEnPesos, "ARS")}</b> por pagar de {formatearMonto(enPesos, "ARS")}</> : "Cargalo para ver el total de todo en pesos."}</span>
+          </div>
+        </div>
 
-      <section className="pnl-resumen__bloque">
-        <div className="pnl-h2-fila">
+        <section className="pnl-tarjeta" aria-labelledby="pnl-t-pagos">
+          <div className="pnl-tarjeta__cabeza"><h2 className="pnl-h2" id="pnl-t-pagos">Próximos pagos</h2></div>
+          {vencimientos.length === 0 ? (
+            <p className="pnl-nota">No hay pagos pendientes. Cuando elijas una cotización, armá su plan de pagos.</p>
+          ) : (
+            <ul className="pnl-vencimientos">
+              {vencimientos.slice(0, 6).map((p) => (
+                <li key={p.id}>
+                  <input type="checkbox" checked={p.pagado} onChange={() => marcarPagado(p.id)} aria-label={`Pagado: ${p.concepto || "pago"}`} />
+                  <span className="pnl-vencimientos__que">
+                    {p.concepto || "Pago"}
+                    <span className="pnl-tenue">{p.responsableId ? nombreResp.get(p.responsableId) : nombreRubro(p.rubro)}</span>
+                  </span>
+                  <span className="pnl-vencimientos__monto">
+                    <b className="pnl-num">{formatearMonto(p.monto, p.moneda)}</b>
+                    <span className={pagoVencido(p) ? "pnl-tarde" : "pnl-tenue"}>{pagoVencido(p) ? `venció ${corta(p.vence)}` : corta(p.vence)}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <section className="pnl-tarjeta">
+        <div className="pnl-tarjeta__cabeza">
           <h2 className="pnl-h2">Por rubro</h2>
-          <label className="pnl-checklist__plantilla">
-            <span className="pnl-tenue">Sumar rubro</span>
-            <select
-              className="pnl-select"
-              value=""
-              onChange={(e) => {
-                const r = e.target.value as Rubro;
-                if (!r) return;
-                setExtra((x) => [...x, r]);
-                setAbierto(r);
-              }}
-              aria-label="Sumar un rubro"
-            >
-              <option value="">elegir…</option>
-              {RUBROS.filter((r) => !rubros.includes(r.id)).map((r) => <option key={r.id} value={r.id}>{r.nombre}</option>)}
-            </select>
-          </label>
+          <select
+            className="pnl-select"
+            value=""
+            onChange={(e) => {
+              const r = e.target.value as Rubro;
+              if (!r) return;
+              setExtra((x) => [...x, r]);
+              setAbierto(r);
+            }}
+            aria-label="Sumar un rubro"
+          >
+            <option value="">Sumar rubro</option>
+            {RUBROS.filter((r) => !rubros.includes(r.id)).map((r) => <option key={r.id} value={r.id}>{r.nombre}</option>)}
+          </select>
         </div>
 
         {rubros.length === 0 ? (

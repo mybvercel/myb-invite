@@ -1,96 +1,28 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { formatearMonto, hoyISO, horaSiguiente, idNuevo, ordenarMomentos, venceTarea } from "@/panel/logica";
+import { agenda, horaSiguiente, hoyISO, idNuevo, ordenarMomentos, type ItemAgenda } from "@/panel/logica";
 import { generarIcs, type EventoIcs } from "@/panel/ics";
 import { momentosDe, PLANTILLAS } from "@/panel/plantillas";
 import { nombreRubro, type DocPanel, type Momento, type Plantilla } from "@/panel/tipos";
-import type { Cambiar } from "./Panel";
-
-type Vista = "preparacion" | "dia";
-
-type Ir = (v: "checklist" | "presupuesto") => void;
-
-type Item = {
-  clave: string;
-  fecha: string;
-  tipo: "tarea" | "pago" | "evento";
-  titulo: string;
-  quien: string;
-  hecho: boolean;
-  /** Para marcarla desde acá. */
-  id?: string;
-  monto?: string;
-};
+import { Icono } from "./iconos";
+import type { Cambiar, Vista as VistaPanel } from "./Panel";
+import { AccionesVista } from "./Ranura";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-const nombreMes = (iso: string) => `${MESES[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
+const nombreMes = (iso: string) => {
+  const n = MESES[Number(iso.slice(5, 7)) - 1];
+  return `${n[0].toUpperCase()}${n.slice(1)} ${iso.slice(0, 4)}`;
+};
 const dia = (iso: string) => String(Number(iso.slice(8, 10)));
 const corto = (iso: string) => MESES[Number(iso.slice(5, 7)) - 1].slice(0, 3);
 
-const aISO = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/* ── Por fecha: tareas y pagos en el tiempo ──────────────────── */
 
-/**
- * El cronograma, en dos tiempos: lo que hay que ir resolviendo (tareas y
- * pagos, con su fecha, en una línea de tiempo) y el día del evento minuto a
- * minuto, listo para imprimir y pasarle a cada proveedor.
- */
-export function Cronograma({ doc, cambiar, evento, nombres, fechaTexto, irA }: { doc: DocPanel; cambiar: Cambiar; evento: Date | null; nombres: string; fechaTexto: string; irA: Ir }) {
-  const [vista, setVista] = useState<Vista>("preparacion");
-
-  return (
-    <div className="pnl-seccion pnl-cronograma">
-      <div className="pnl-filtros pnl-cronograma__vistas" role="group" aria-label="Qué cronograma ver">
-        <button aria-pressed={vista === "preparacion"} onClick={() => setVista("preparacion")}>Preparación</button>
-        <button aria-pressed={vista === "dia"} onClick={() => setVista("dia")}>El día</button>
-      </div>
-      {vista === "preparacion" ? (
-        <Preparacion doc={doc} cambiar={cambiar} evento={evento} irA={irA} nombres={nombres} />
-      ) : (
-        <Dia doc={doc} cambiar={cambiar} nombres={nombres} fechaTexto={fechaTexto} />
-      )}
-    </div>
-  );
-}
-
-/* ── Preparación ─────────────────────────────────────────────── */
-
-function Preparacion({ doc, cambiar, evento, irA, nombres }: { doc: DocPanel; cambiar: Cambiar; evento: Date | null; irA: Ir; nombres: string }) {
+export function PorFecha({ doc, cambiar, evento, nombres, ir }: { doc: DocPanel; cambiar: Cambiar; evento: Date | null; nombres: string; ir: (v: VistaPanel) => void }) {
   const [conHecho, setConHecho] = useState(false);
   const hoy = hoyISO();
-  const nombreResp = useMemo(() => new Map(doc.equipo.map((r) => [r.id, r.nombre])), [doc.equipo]);
-
-  const items = useMemo(() => {
-    const l: Item[] = [];
-    for (const t of doc.tareas) {
-      const v = venceTarea(t, evento);
-      if (!v) continue;
-      l.push({
-        clave: `t${t.id}`,
-        fecha: v,
-        tipo: "tarea",
-        titulo: t.titulo,
-        quien: t.responsableId ? (nombreResp.get(t.responsableId) ?? "") : "",
-        hecho: t.hecha,
-        id: t.id,
-      });
-    }
-    for (const p of doc.pagos) {
-      if (!p.vence) continue;
-      l.push({
-        clave: `p${p.id}`,
-        fecha: p.vence,
-        tipo: "pago",
-        titulo: `${p.concepto || "Pago"} · ${p.responsableId ? (nombreResp.get(p.responsableId) ?? nombreRubro(p.rubro)) : nombreRubro(p.rubro)}`,
-        quien: "",
-        hecho: p.pagado,
-        id: p.id,
-        monto: formatearMonto(p.monto, p.moneda),
-      });
-    }
-    if (evento) l.push({ clave: "evento", fecha: aISO(evento), tipo: "evento", titulo: "El evento", quien: "", hecho: false });
-    return l.filter((i) => conHecho || !i.hecho).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.tipo.localeCompare(b.tipo));
-  }, [doc.tareas, doc.pagos, evento, conHecho, nombreResp]);
+  const items = agenda(doc, evento).filter((i) => conHecho || !i.hecho);
 
   const tildarTarea = (id: string) =>
     cambiar((d) => ({ ...d, tareas: d.tareas.map((t) => (t.id === id ? { ...t, hecha: !t.hecha, hechaEl: t.hecha ? "" : new Date().toISOString() } : t)) }));
@@ -99,14 +31,14 @@ function Preparacion({ doc, cambiar, evento, irA, nombres }: { doc: DocPanel; ca
 
   if (doc.tareas.length === 0 && doc.pagos.length === 0) {
     return (
-      <section className="pnl-resumen__bloque">
+      <section className="pnl-tarjeta">
         <h2 className="pnl-h2">Todavía no hay nada para ordenar en el tiempo</h2>
         <p className="pnl-nota">
           Acá aparecen, en orden, las tareas del checklist y los pagos con su fecha. Armá el checklist o cargá lo que cotizaron y se va llenando solo.
         </p>
         <div className="pnl-ficha__botones pnl-ficha__botones--izq">
-          <button className="pnl-btn pnl-btn--lleno" onClick={() => irA("checklist")}>Armar checklist</button>
-          <button className="pnl-btn" onClick={() => irA("presupuesto")}>Ir al presupuesto</button>
+          <button className="pnl-btn pnl-btn--lleno" onClick={() => ir("tareas")}>Armar checklist</button>
+          <button className="pnl-btn" onClick={() => ir("presupuesto")}>Ir al presupuesto</button>
         </div>
       </section>
     );
@@ -134,7 +66,7 @@ function Preparacion({ doc, cambiar, evento, irA, nombres }: { doc: DocPanel; ca
 
   // La línea de "Hoy" va antes del primer ítem de hoy en adelante.
   const iHoy = items.findIndex((i) => i.fecha >= hoy);
-  const meses: { mes: string; items: { i: Item; n: number }[] }[] = [];
+  const meses: { mes: string; items: { i: ItemAgenda; n: number }[] }[] = [];
   items.forEach((i, n) => {
     const mes = nombreMes(i.fecha);
     const g = meses[meses.length - 1];
@@ -149,38 +81,32 @@ function Preparacion({ doc, cambiar, evento, irA, nombres }: { doc: DocPanel; ca
   );
 
   return (
-    <>
-      <div className="pnl-checklist__barra">
-        <p className="pnl-nota">
-          {items.filter((i) => !i.hecho && i.fecha < hoy).length > 0
-            ? `${items.filter((i) => !i.hecho && i.fecha < hoy).length} cosas atrasadas`
-            : "Todo al día"}
-        </p>
-        <div className="pnl-ficha__botones">
-          <label className="pnl-check">
-            <input type="checkbox" checked={conHecho} onChange={(e) => setConHecho(e.target.checked)} />
-            Mostrar lo ya hecho
-          </label>
-          <button className="pnl-btn" onClick={alCalendario}>Agregar a mi calendario</button>
-        </div>
-      </div>
+    <div className="pnl-seccion pnl-angosta">
+      <AccionesVista>
+        <button className="pnl-btn" onClick={alCalendario}>Agregar a mi calendario</button>
+      </AccionesVista>
+
+      <label className="pnl-check">
+        <input type="checkbox" checked={conHecho} onChange={(e) => setConHecho(e.target.checked)} />
+        Mostrar también lo hecho
+      </label>
 
       {meses.map((g) => (
-        <section key={g.mes} className="pnl-mes" aria-label={g.mes}>
+        <section key={g.mes} className="pnl-tarjeta pnl-mes" aria-label={g.mes}>
           <h2 className="pnl-h2">{g.mes}</h2>
           <ul className="pnl-linea">
             {g.items.map(({ i, n }) => (
-              <ItemFila key={i.clave} item={i} atrasado={!i.hecho && i.fecha < hoy} antes={n === iHoy ? lineaHoy : null} onTildar={() => (i.tipo === "tarea" ? tildarTarea(i.id!) : tildarPago(i.id!))} onIr={() => irA(i.tipo === "tarea" ? "checklist" : "presupuesto")} />
+              <ItemFila key={i.clave} item={i} atrasado={i.atrasado} antes={n === iHoy ? lineaHoy : null} onTildar={() => (i.tipo === "tarea" ? tildarTarea(i.id) : tildarPago(i.id))} onIr={() => ir(i.tipo === "tarea" ? "tareas" : "presupuesto")} />
             ))}
           </ul>
         </section>
       ))}
       {iHoy === -1 && items.length > 0 && <ul className="pnl-linea">{lineaHoy}</ul>}
-    </>
+    </div>
   );
 }
 
-function ItemFila({ item, atrasado, antes, onTildar, onIr }: { item: Item; atrasado: boolean; antes: React.ReactNode; onTildar: () => void; onIr: () => void }) {
+function ItemFila({ item, atrasado, antes, onTildar, onIr }: { item: ItemAgenda; atrasado: boolean; antes: React.ReactNode; onTildar: () => void; onIr: () => void }) {
   return (
     <>
       {antes}
@@ -200,7 +126,7 @@ function ItemFila({ item, atrasado, antes, onTildar, onIr }: { item: Item; atras
               <span className="pnl-linea__meta">
                 {item.tipo === "tarea" ? "Tarea" : "Pago"}
                 {item.quien && ` · ${item.quien}`}
-                {atrasado && <span className="pnl-error"> · atrasada</span>}
+                {atrasado && <span className="pnl-tarde"> · {item.tipo === "tarea" ? "atrasada" : "vencido"}</span>}
               </span>
             </button>
             {item.monto && <span className="pnl-num pnl-linea__monto">{item.monto}</span>}
@@ -213,7 +139,7 @@ function ItemFila({ item, atrasado, antes, onTildar, onIr }: { item: Item; atras
 
 /* ── El día ──────────────────────────────────────────────────── */
 
-function Dia({ doc, cambiar, nombres, fechaTexto }: { doc: DocPanel; cambiar: Cambiar; nombres: string; fechaTexto: string }) {
+export function ElDia({ doc, cambiar, nombres, fechaTexto }: { doc: DocPanel; cambiar: Cambiar; nombres: string; fechaTexto: string }) {
   const [abierto, setAbierto] = useState<string | null>(null);
   const nombreResp = useMemo(() => new Map(doc.equipo.map((r) => [r.id, r.nombre])), [doc.equipo]);
 
@@ -235,7 +161,7 @@ function Dia({ doc, cambiar, nombres, fechaTexto }: { doc: DocPanel; cambiar: Ca
 
   if (doc.momentos.length === 0) {
     return (
-      <section className="pnl-resumen__bloque">
+      <section className="pnl-tarjeta">
         <h2 className="pnl-h2">Armá el día minuto a minuto</h2>
         <p className="pnl-nota">
           Es la hoja que se le pasa al DJ, al fotógrafo, al catering y al salón: qué pasa a cada hora y quién tiene que estar atento. Empezá con un esquema y ajustalo.
@@ -256,23 +182,20 @@ function Dia({ doc, cambiar, nombres, fechaTexto }: { doc: DocPanel; cambiar: Ca
   }
 
   return (
-    <>
-      <div className="pnl-checklist__barra pnl-cronograma__barra">
-        <p className="pnl-nota pnl-num">{doc.momentos.length} momentos · de {doc.momentos[0] && ordenarMomentos(doc.momentos)[0].hora} a {ordenarMomentos(doc.momentos)[doc.momentos.length - 1].hora}</p>
-        <div className="pnl-ficha__botones">
-          <button className="pnl-btn" onClick={() => window.print()}>Imprimir</button>
-          <button className="pnl-btn pnl-btn--lleno" onClick={agregar}>Agregar momento</button>
-        </div>
-      </div>
+    <div className="pnl-seccion pnl-angosta">
+      <AccionesVista>
+        <button className="pnl-btn" onClick={() => window.print()}>Imprimir</button>
+        <button className="pnl-btn pnl-btn--lleno" onClick={agregar}><Icono n="sumar" />Momento</button>
+      </AccionesVista>
 
-      <ul className="pnl-dia pnl-dia--pantalla">
+      <ul className="pnl-tarjeta pnl-dia pnl-dia--pantalla">
         {doc.momentos.map((m) => (
           <li key={m.id} className={`pnl-momento${abierto === m.id ? " es-abierta" : ""}`}>
             <div className="pnl-momento__fila">
               <input type="time" className="pnl-momento__hora pnl-num" value={m.hora} onChange={(e) => e.target.value && editar(m.id, { hora: e.target.value }, `mom:${m.id}:h`)} onBlur={ordenar} aria-label="Hora" />
               <input className="pnl-momento__titulo" value={m.titulo} maxLength={100} placeholder="Qué pasa en este momento" autoFocus={abierto === m.id && !m.titulo} onChange={(e) => editar(m.id, { titulo: e.target.value }, `mom:${m.id}:t`)} aria-label="Momento" />
-              <button className="pnl-enlace" onClick={() => setAbierto(abierto === m.id ? null : m.id)} aria-expanded={abierto === m.id}>
-                {abierto === m.id ? "Cerrar" : "Detalle"}
+              <button className="pnl-quitar pnl-girar" onClick={() => setAbierto(abierto === m.id ? null : m.id)} aria-expanded={abierto === m.id} aria-label={`Detalle de ${m.titulo || "este momento"}`} title="Lugar, responsables y notas">
+                <Icono n="flecha" />
               </button>
             </div>
             {abierto !== m.id && (m.lugar || m.responsables.length > 0) && (
@@ -341,6 +264,6 @@ function Dia({ doc, cambiar, nombres, fechaTexto }: { doc: DocPanel; cambiar: Ca
           </tbody>
         </table>
       </div>
-    </>
+    </div>
   );
 }

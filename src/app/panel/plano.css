@@ -1,0 +1,152 @@
+/* El plano: piso, muros y mobiliario en planta (ver Muebles.tsx).
+   No tiene colores propios: todo es un tinte de la marca del panel sobre gris.
+   Las sillas ocupadas van con la marca llena y lo único que se sale de la
+   paleta es la señal, cuando una mesa se pasa o dos cosas se pisan. */
+
+.pnl {
+  --piso: color-mix(in oklab, var(--marca) 3%, #f4f4f2);
+  --piso-2: color-mix(in oklab, var(--marca) 6%, #eeeeec);
+  --junta: color-mix(in srgb, var(--marca) 8%, transparent);
+  --muro: var(--marca);
+  --mantel: #ffffff;
+  --mantel-borde: color-mix(in srgb, var(--marca) 30%, transparent);
+  --silla: color-mix(in oklab, var(--marca) 10%, #e6e6e3);
+  --silla-borde: color-mix(in srgb, var(--marca) 35%, transparent);
+  --madera: color-mix(in oklab, var(--marca) 26%, #d3d2ce);
+  --madera-oscura: color-mix(in oklab, var(--marca) 62%, #85847f);
+  --veta: color-mix(in srgb, var(--marca) 20%, transparent);
+  --pista-a: color-mix(in oklab, var(--marca) 88%, #000);
+  --pista-b: color-mix(in oklab, var(--marca) 72%, #6b6b68);
+  --pasto: color-mix(in oklab, var(--marca) 14%, #dfe3dc);
+  --pasto-2: color-mix(in oklab, var(--marca) 28%, #c5cbc1);
+  --copa: color-mix(in oklab, var(--marca) 40%, #b3bbae);
+  --alfombra: color-mix(in oklab, var(--marca) 55%, #b9b9b5);
+  --alfombra-guarda: rgba(255, 255, 255, 0.6);
+  --azulejo: color-mix(in oklab, var(--marca) 4%, #eceeee);
+  --laja: color-mix(in oklab, var(--marca) 8%, #e2e1dd);
+  --sombra-m: color-mix(in srgb, var(--marca) 16%, transparent);
+}
+.pnl--base-noche {
+  --piso: #1d211f;
+  --piso-2: #191d1b;
+  --junta: rgba(255, 255, 255, 0.05);
+  --muro: #050706;
+  --mantel: #e8ebe9;
+  --mantel-borde: rgba(0, 0, 0, 0.35);
+  --silla: #59605c;
+  --silla-borde: rgba(0, 0, 0, 0.5);
+  --sombra-m: rgba(0, 0, 0, 0.4);
+}
+
+.pnl-plano { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; font-family: var(--sans); }
+.pnl-plano__baldosa { fill: var(--piso); }
+.pnl-plano__junta { fill: none; stroke: var(--junta); stroke-width: 0.025; }
+.pnl-plano__luz { fill: url(#pnl-luz); pointer-events: none; }
+.pnl--base-noche .pnl-plano__luz { opacity: 0.3; }
+.pnl-plano__muro { fill: none; stroke: var(--muro); stroke-width: 0.3; pointer-events: none; }
+.pnl-plano__zocalo { fill: none; stroke: var(--sombra-m); stroke-width: 0.12; pointer-events: none; }
+.pnl-plano__cota line { stroke: var(--tinta-3); stroke-width: 0.03; }
+.pnl-plano__cota text { fill: var(--tinta-2); font-size: 0.4px; font-weight: 500; letter-spacing: 0.02em; }
+
+.pnl-plano__el { cursor: grab; touch-action: none; outline: none; }
+.pnl-plano__el:active { cursor: grabbing; }
+.pnl-plano--lectura .pnl-plano__el { cursor: inherit; pointer-events: none; }
+.pnl-plano__area { fill: transparent; }
+.pnl-plano__marca { fill: none; stroke: var(--fuerte); stroke-width: 0.06; stroke-dasharray: 0.22 0.12; pointer-events: none; }
+.pnl-plano__el.es-sel .pnl-plano__marca { stroke-dasharray: none; stroke-width: 0.07; }
+.pnl-plano__el.es-choque .pnl-plano__marca, .pnl-plano__el.es-pasado .pnl-plano__marca { stroke: var(--senal); stroke-dasharray: 0.18 0.1; }
+.pnl-plano__el:focus-visible .pnl-plano__area { stroke: var(--fuerte); stroke-width: 0.06; }
+
+/* Rótulos con halo del color del piso: se leen encima de cualquier cosa. Los
+   de las mesas van sobre el mantel, que es claro también de noche. */
+.pnl-plano__nombre { fill: var(--tinta); font-weight: 600; letter-spacing: 0.01em; pointer-events: none; }
+.pnl-plano__dato { fill: var(--tinta-2); font-weight: 500; pointer-events: none; }
+.pnl-plano__halo { paint-order: stroke; stroke: var(--piso); stroke-width: 0.1; stroke-linejoin: round; }
+.pnl-plano__numero, .pnl-plano__el--mesa .pnl-plano__dato { fill: #1b201d; font-weight: 600; pointer-events: none; }
+.pnl-plano__el--mesa .pnl-plano__dato { font-weight: 500; fill: #4a4f4c; }
+.pnl-plano__el--mesa .pnl-plano__halo { stroke: var(--mantel); }
+.pnl-plano__nombre.es-claro { fill: #f5efe6; stroke: rgba(0, 0, 0, 0.35); }
+.pnl-plano__el.es-pasado .pnl-plano__dato { fill: var(--senal); }
+
+/* Sombras planas: un desplazado oscuro y transparente, sin filtros (rápido). */
+.pnl-m-sombra { fill: var(--sombra-m); }
+
+/* Mesas */
+.pnl-m-mantel { fill: var(--mantel); stroke: var(--mantel-borde); stroke-width: 0.025; }
+.pnl-m-mantel__ruedo { fill: none; stroke: var(--mantel-borde); stroke-width: 0.012; stroke-dasharray: 0.05 0.05; opacity: 0.7; }
+.pnl-m-camino { fill: var(--fuerte); opacity: 0.18; }
+.pnl-m-mesa.es-principal .pnl-m-camino { opacity: 0.35; }
+.pnl-m-silla__asiento { fill: var(--silla); stroke: var(--silla-borde); stroke-width: 0.018; }
+.pnl-m-silla__respaldo { fill: var(--silla); stroke: var(--silla-borde); stroke-width: 0.018; filter: brightness(0.9); }
+.pnl-m-silla.es-ocupada .pnl-m-silla__asiento { fill: var(--marca-2); }
+.pnl-m-silla.es-ocupada .pnl-m-silla__respaldo { fill: var(--marca); }
+.pnl-m-plato circle { fill: #fff; stroke: rgba(60, 50, 40, 0.25); stroke-width: 0.012; }
+.pnl-m-plato .pnl-m-plato__centro { fill: #f4f5f4; }
+.pnl-m-centro__hoja { fill: color-mix(in oklab, var(--marca) 45%, #c9cec6); opacity: 0.9; }
+.pnl-m-centro__flor { fill: color-mix(in srgb, var(--fuerte) 70%, #fff); }
+.pnl-m-centro__flor.es-clara { fill: #fff; }
+.pnl-m-centro__tarjeta { fill: var(--mantel); stroke: var(--mantel-borde); stroke-width: 0.015; }
+
+/* Estructuras */
+.pnl-m-pista__marco { fill: var(--madera-oscura); }
+.pnl-m-pista__base { fill: var(--pista-a); }
+.pnl-m-pista__cuadros rect { fill: var(--pista-b); }
+.pnl-m-madera { fill: var(--madera); stroke: var(--madera-oscura); stroke-width: 0.03; }
+.pnl-m-madera--oscura { fill: var(--madera-oscura); }
+.pnl-m-veta { stroke: var(--veta); stroke-width: 0.02; }
+.pnl-m-escalon { fill: var(--madera); stroke: var(--madera-oscura); stroke-width: 0.025; }
+.pnl-m-parlante { fill: #2b2825; stroke: #111; stroke-width: 0.02; }
+.pnl-m-oscuro { fill: #33302c; stroke: #1b1a18; stroke-width: 0.03; }
+.pnl-m-disco { fill: #1d1c1a; stroke: #6a655e; stroke-width: 0.015; }
+.pnl-m-disco__centro { fill: var(--fuerte); }
+.pnl-m-consola { fill: #4a4640; }
+.pnl-m-mostrador { fill: color-mix(in oklab, var(--marca) 14%, #fff); opacity: 0.9; }
+.pnl-m-botella { stroke: rgba(0, 0, 0, 0.3); stroke-width: 0.01; }
+.pnl-m-botella--a { fill: color-mix(in oklab, var(--marca) 60%, #fff); }
+.pnl-m-botella--b { fill: color-mix(in oklab, var(--marca) 40%, #fff); }
+.pnl-m-botella--c { fill: var(--marca); }
+.pnl-m-botella--d { fill: #fff; }
+.pnl-m-banqueta { fill: var(--silla); stroke: var(--silla-borde); stroke-width: 0.02; }
+.pnl-m-torta { fill: #fff; stroke: rgba(60, 50, 40, 0.3); stroke-width: 0.015; }
+.pnl-m-torta--2 { fill: color-mix(in oklab, var(--marca) 10%, #fff); }
+.pnl-m-torta--3 { fill: color-mix(in srgb, var(--fuerte) 45%, #fff); }
+.pnl-m-postre { fill: color-mix(in oklab, var(--marca) 22%, #fff); stroke: rgba(60, 50, 40, 0.25); stroke-width: 0.012; }
+.pnl-m-postre.es-claro { fill: #fff; }
+.pnl-m-azulejo { fill: var(--azulejo); stroke: rgba(40, 50, 55, 0.35); stroke-width: 0.03; }
+.pnl-m-junta { fill: none; stroke: rgba(40, 50, 55, 0.12); stroke-width: 0.012; }
+.pnl-m-loza { fill: #fff; stroke: rgba(40, 50, 55, 0.4); stroke-width: 0.015; }
+.pnl-m-tabique { stroke: rgba(40, 50, 55, 0.5); stroke-width: 0.05; }
+.pnl-m-mesada { fill: #cfd4d6; stroke: rgba(40, 50, 55, 0.35); stroke-width: 0.02; }
+.pnl-m-hornalla { fill: #2f3336; stroke: #777; stroke-width: 0.015; }
+.pnl-m-pileta { fill: #b7c2c7; stroke: rgba(40, 50, 55, 0.4); stroke-width: 0.015; }
+.pnl-m-umbral { fill: var(--piso-2); stroke: var(--muro); stroke-width: 0.03; }
+.pnl-m-hoja { fill: none; stroke: var(--muro); stroke-width: 0.03; stroke-dasharray: 0.08 0.06; }
+.pnl-m-columna__cuerpo { stroke: rgba(0, 0, 0, 0.35); stroke-width: 0.02; }
+.pnl-m-columna__luz { stop-color: #f2f2f0; }
+.pnl-m-columna__sombra { stop-color: #9a9c99; }
+.pnl-m-alfombra__base { fill: var(--alfombra); }
+.pnl-m-alfombra__guarda { fill: none; stroke: var(--alfombra-guarda); stroke-width: 0.04; opacity: 0.8; }
+.pnl-m-fleco { stroke: var(--alfombra-guarda); stroke-width: 0.02; }
+.pnl-m-alfombrita { fill: color-mix(in srgb, var(--fuerte) 16%, var(--piso)); }
+.pnl-m-sillon { fill: var(--silla); stroke: rgba(60, 45, 30, 0.4); stroke-width: 0.02; }
+.pnl-m-sillon__respaldo { fill: color-mix(in oklab, var(--marca) 30%, var(--silla)); }
+.pnl-m-bloque { fill: var(--piso-2); stroke: var(--muro); stroke-width: 0.03; }
+.pnl-m-raya { stroke: rgba(60, 50, 40, 0.2); stroke-width: 0.02; }
+.pnl-m-icono rect, .pnl-m-icono circle { fill: none; stroke: var(--tinta-2); stroke-width: 0.04; }
+.pnl-m-perchas { stroke: var(--tinta-2); stroke-width: 0.03; }
+
+/* Zonas */
+.pnl-m-pasto { fill: var(--pasto); }
+.pnl-m-brizna { fill: none; stroke: var(--pasto-2); stroke-width: 0.018; stroke-linecap: round; }
+.pnl-m-arbol__copa { fill: var(--copa); stroke: rgba(30, 50, 20, 0.35); stroke-width: 0.03; }
+.pnl-m-arbol__luz { fill: #fff; opacity: 0.12; }
+.pnl-m-zona__borde { fill: none; stroke: color-mix(in srgb, var(--copa) 70%, #000); stroke-width: 0.05; stroke-dasharray: 0.3 0.18; }
+.pnl-m-galeria .pnl-m-zona__borde { stroke: var(--tinta-3); }
+.pnl-m-laja { fill: var(--laja); }
+.pnl-m-viga { stroke: var(--madera-oscura); stroke-width: 0.1; opacity: 0.55; }
+.pnl-m-poste { fill: var(--madera-oscura); }
+
+
+
+/* Recuadro de selección múltiple */
+.pnl-plano__recuadro { fill: var(--marca-suave); stroke: var(--fuerte); stroke-width: 0.04; stroke-dasharray: 0.2 0.12; pointer-events: none; }

@@ -5,7 +5,6 @@ import { tokenPara } from "@/panel/logica";
 import type { DocPanel, Enlace, Invitado } from "@/panel/tipos";
 import { nuevo } from "./Invitados";
 import type { Cambiar } from "./Panel";
-import { Cifra } from "./piezas";
 
 type Props = {
   doc: DocPanel;
@@ -87,11 +86,12 @@ export function Links({ doc, cambiar, slug, nombres }: Props) {
 
   return (
     <div className="pnl-seccion">
-      <div className="pnl-cifras">
-        <Cifra valor={conLink.length} etiqueta="Links creados" fuerte />
-        <Cifra valor={respondieron} de={conLink.length} etiqueta="Respondieron" />
-        <Cifra valor={conLink.reduce((t, i) => t + (i.enlace?.cupo ?? 0), 0)} etiqueta="Lugares invitados" />
-      </div>
+      {conLink.length > 0 && (
+        <p className="pnl-mesas__cuenta">
+          <b className="pnl-num">{respondieron}</b> de <span className="pnl-num">{conLink.length}</span> respondieron
+          <span className="pnl-nota">{conLink.reduce((t, i) => t + (i.enlace?.cupo ?? 0), 0)} lugares invitados</span>
+        </p>
+      )}
 
       <label className="pnl-interruptor">
         <input type="checkbox" checked={doc.ajustes.cerrado} onChange={(e) => cambiar((d) => ({ ...d, ajustes: { ...d.ajustes, cerrado: e.target.checked } }))} />

@@ -1,5 +1,6 @@
 import { Cormorant_Garamond, Instrument_Serif } from "next/font/google";
 import "./panel.css";
+import "./plano.css";
 
 /* Todo el panel va en Montserrat, la misma de la marca (la carga el layout de
    /). Las dos serif son sólo para el nombre del evento y

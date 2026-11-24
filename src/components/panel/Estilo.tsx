@@ -15,8 +15,8 @@ const ACENTOS = [
 ];
 
 const BASES: { id: Base; nombre: string; detalle: string }[] = [
-  { id: "papel", nombre: "Papel", detalle: "Cálido, como una libreta" },
-  { id: "blanco", nombre: "Blanco", detalle: "Limpio, para mucha tabla" },
+  { id: "papel", nombre: "Papel", detalle: "Suave, con un tinte de tu color" },
+  { id: "blanco", nombre: "Blanco", detalle: "Blanco puro, máximo contraste" },
   { id: "noche", nombre: "Noche", detalle: "Oscuro, para la madrugada" },
 ];
 
@@ -30,11 +30,11 @@ export function Estilo({ tema, nombres, cambiar }: { tema: Tema; nombres: string
   const poner = (t: Partial<Tema>) => cambiar((d) => ({ ...d, tema: { ...d.tema, ...t } }));
 
   return (
-    <div className="pnl-seccion pnl-estilo">
-      <p className="pnl-nota">Es tu panel: los cambios se ven al instante y se guardan solos.</p>
+    <div className="pnl-seccion pnl-estilo pnl-angosta">
 
-      <section>
-        <h2 className="pnl-h2">Color</h2>
+      <section className="pnl-tarjeta">
+        <h2 className="pnl-h2">Color del evento</h2>
+        <p className="pnl-nota">Tiñe el menú, los botones y las sillas ocupadas. El naranja queda reservado para lo que hay que resolver.</p>
         <div className="pnl-estilo__colores">
           {ACENTOS.map((a) => (
             <button
@@ -55,7 +55,7 @@ export function Estilo({ tema, nombres, cambiar }: { tema: Tema; nombres: string
         </div>
       </section>
 
-      <section>
+      <section className="pnl-tarjeta">
         <h2 className="pnl-h2">Fondo</h2>
         <div className="pnl-estilo__bases">
           {BASES.map((b) => (
@@ -72,7 +72,7 @@ export function Estilo({ tema, nombres, cambiar }: { tema: Tema; nombres: string
         </div>
       </section>
 
-      <section>
+      <section className="pnl-tarjeta">
         <h2 className="pnl-h2">Letra del título</h2>
         <div className="pnl-estilo__bases">
           {FUENTES.map((f) => (

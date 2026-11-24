@@ -2,39 +2,52 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { parsearFecha } from "@/invitaciones/fecha";
-import { metricas, novedades, ocupantes, ordenarMomentos, pagoVencido, porSentar, progresoChecklist, totalesPresupuesto, venceTarea } from "@/panel/logica";
+import { metricas, ocupantes, ordenarMomentos, totalesPresupuesto, urgentes, venceTarea } from "@/panel/logica";
 import { esPlanCompleto, ETAPAS, MONEDAS, nombreRubro, NOMBRE_PLAN, type DocPanel, type Plan, type Tema } from "@/panel/tipos";
 import { descargarXlsx, type Hoja } from "@/panel/xlsx";
+import { ElDia, PorFecha } from "./Cronograma";
 import { Checklist } from "./Checklist";
-import { Cronograma } from "./Cronograma";
 import { Equipo } from "./Equipo";
 import { Estilo } from "./Estilo";
-import { Fechas, falta } from "./Fechas";
+import { aISO, Fechas, falta, topeConfirmar } from "./Fechas";
+import { Icono, type NombreIcono } from "./iconos";
+import { Inicio } from "./Inicio";
 import { Invitados } from "./Invitados";
 import { Links } from "./Links";
-import { Menu, type ItemMenu } from "./Menu";
+import { Menu } from "./Menu";
 import { Mesas } from "./Mesas";
 import { Presupuesto } from "./Presupuesto";
-import { Resumen } from "./Resumen";
+import { Ranura } from "./Ranura";
 import { Salon } from "./Salon";
 
 /** `clave`: cambios seguidos con la misma clave se deshacen de una vez. */
 export type Cambiar = (f: (d: DocPanel) => DocPanel, clave?: string) => void;
 
-type Vista = "resumen" | "checklist" | "cronograma" | "equipo" | "presupuesto" | "invitados" | "links" | "mesas" | "salon" | "estilo";
+/** Cada pantalla del panel. Varias pueden ser caras de la misma sección. */
+export type Vista = "inicio" | "invitados" | "links" | "mesas" | "salon" | "tareas" | "fechas" | "dia" | "equipo" | "presupuesto" | "estilo";
 
-const TITULO_VISTA: Record<Vista, string> = {
-  resumen: "Resumen",
-  checklist: "Checklist",
-  cronograma: "Cronograma",
-  equipo: "Equipo",
-  presupuesto: "Presupuesto",
-  invitados: "Invitados",
-  links: "Links personales",
-  mesas: "Mesas",
-  salon: "Salón",
-  estilo: "Estilo",
-};
+/**
+ * Siete secciones, con un nombre de una palabra cada una. Lo que son dos formas
+ * de ver lo mismo (las mesas y su plano, las tareas por etapa y por fecha) va
+ * en pestañas adentro de la sección, no como otra opción del menú.
+ */
+const SECCIONES: { id: string; nombre: string; icono: NombreIcono; vistas: { id: Vista; nombre: string }[] }[] = [
+  { id: "inicio", nombre: "Inicio", icono: "inicio", vistas: [{ id: "inicio", nombre: "Inicio" }] },
+  { id: "invitados", nombre: "Invitados", icono: "invitados", vistas: [{ id: "invitados", nombre: "Lista" }, { id: "links", nombre: "Links" }] },
+  { id: "mesas", nombre: "Mesas", icono: "mesas", vistas: [{ id: "mesas", nombre: "Sentar" }, { id: "salon", nombre: "Salón" }] },
+  { id: "tareas", nombre: "Tareas", icono: "tareas", vistas: [{ id: "tareas", nombre: "Por etapa" }, { id: "fechas", nombre: "Por fecha" }] },
+  { id: "dia", nombre: "El día", icono: "dia", vistas: [{ id: "dia", nombre: "El día" }] },
+  { id: "equipo", nombre: "Equipo", icono: "equipo", vistas: [{ id: "equipo", nombre: "Equipo" }] },
+  { id: "presupuesto", nombre: "Presupuesto", icono: "presupuesto", vistas: [{ id: "presupuesto", nombre: "Presupuesto" }] },
+];
+
+const ESTILO = { id: "estilo", nombre: "Estilo", vistas: [{ id: "estilo" as Vista, nombre: "Estilo" }] };
+
+/** Las que van en la barra de abajo del celular. */
+const EN_EL_PIE = ["inicio", "invitados", "mesas", "tareas"];
+
+const seccionDe = (v: Vista) => [...SECCIONES, ESTILO].find((s) => s.vistas.some((x) => x.id === v)) ?? SECCIONES[0];
+const esVista = (v: string): v is Vista => [...SECCIONES, ESTILO].some((s) => s.vistas.some((x) => x.id === v));
 
 type Props = {
   slug: string;
@@ -52,17 +65,6 @@ type EstadoGuardado = "guardado" | "pendiente" | "guardando" | "error" | "confli
 /** El plan básico no se personaliza: grafito sobre blanco, sin serif. */
 const TEMA_SOBRIO: Tema = { acento: "#34403a", base: "blanco", fuente: "montserrat" };
 
-/** Texto blanco o tinta sobre el acento, según cuál se lea mejor. */
-function tintaSobre(hex: string) {
-  const n = parseInt(hex.slice(1), 16);
-  const canal = (c: number) => {
-    const v = c / 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  };
-  const l = 0.2126 * canal(n >> 16) + 0.7152 * canal((n >> 8) & 255) + 0.0722 * canal(n & 255);
-  return l > 0.42 ? "#16140f" : "#ffffff";
-}
-
 const FUENTES: Record<Tema["fuente"], string> = {
   instrument: "var(--font-instrument), Georgia, serif",
   cormorant: "var(--font-cormorant-panel), Georgia, serif",
@@ -72,15 +74,69 @@ const FUENTES: Record<Tema["fuente"], string> = {
 export function Panel({ slug, nombres, fecha, cierre, plan, inicial, enlaceInvitacion }: Props) {
   const completo = esPlanCompleto(plan);
   const [doc, setDoc] = useState(inicial);
-  const [vista, setVista] = useState<Vista>(completo ? "resumen" : "invitados");
+  const [vista, setVista] = useState<Vista>(completo ? "inicio" : "invitados");
   const [guardado, setGuardado] = useState<EstadoGuardado>("guardado");
   const [docServidor, setDocServidor] = useState<DocPanel | null>(null);
   const [selSalon, setSelSalon] = useState<string | undefined>();
-  const [menuAbierto, setMenuAbierto] = useState(false);
+  const [masAbierto, setMasAbierto] = useState(false);
+  const [angosto, setAngosto] = useState(false);
+  const [ranura, setRanura] = useState<HTMLElement | null>(null);
+  /** La última pestaña vista de cada sección: al volver, se abre ahí. */
+  const ultimaDe = useRef<Record<string, Vista>>({});
+
+  /* ── Navegación ─────────────────────────────────────────────
+     La pantalla va en el # de la dirección: recargar no te devuelve al inicio
+     y el botón "atrás" del celular vuelve a la pantalla anterior. */
+
+  const ir = useCallback((v: Vista) => {
+    ultimaDe.current[seccionDe(v).id] = v;
+    setVista(v);
+    setMasAbierto(false);
+    if (window.location.hash !== `#${v}`) window.history.pushState(null, "", `#${v}`);
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const irASeccion = useCallback((id: string) => {
+    const s = [...SECCIONES, ESTILO].find((x) => x.id === id);
+    if (s) ir(ultimaDe.current[id] ?? s.vistas[0].id);
+  }, [ir]);
+
+  useEffect(() => {
+    if (!completo) return;
+    const leer = () => {
+      const v = window.location.hash.slice(1);
+      setVista(esVista(v) ? v : "inicio");
+      setMasAbierto(false);
+    };
+    leer();
+    window.addEventListener("popstate", leer);
+    return () => window.removeEventListener("popstate", leer);
+  }, [completo]);
+
+  useEffect(() => {
+    const cuadro = requestAnimationFrame(() => {
+      try {
+        setAngosto(localStorage.getItem("pnl-angosto") === "1");
+      } catch {
+        /* Sin almacenamiento, el menú arranca abierto. */
+      }
+    });
+    return () => cancelAnimationFrame(cuadro);
+  }, []);
+
+  const alternarAngosto = () => {
+    const n = !angosto;
+    setAngosto(n);
+    try {
+      localStorage.setItem("pnl-angosto", n ? "1" : "0");
+    } catch {
+      /* Queda como está sólo en esta visita. */
+    }
+  };
 
   const irASalon = (id?: string) => {
     setSelSalon(id);
-    setVista("salon");
+    ir("salon");
   };
 
   /* ── Autoguardado ───────────────────────────────────────────
@@ -447,217 +503,144 @@ export function Panel({ slug, nombres, fecha, cierre, plan, inicial, enlaceInvit
   const tema = completo ? doc.tema : TEMA_SOBRIO;
   const estiloTema = {
     "--acento": tema.acento,
-    "--sobre-acento": tintaSobre(tema.acento),
     "--display": FUENTES[tema.fuente],
   } as React.CSSProperties;
 
 
   const m = metricas(doc);
-  const nuevas = novedades(doc);
-  const nuevasSinMesa = completo ? nuevas.filter((i) => i.estado === "confirmado" && !i.mesa && porSentar(i) > 0).length : 0;
-  const nombreMesa = new Map(doc.salon.elementos.filter((e) => e.tipo === "mesa").map((e) => [e.id, e.nombre]));
-
-  const marcarVisto = () =>
-    cambiar((d) => ({ ...d, ajustes: { ...d.ajustes, vistoHasta: novedades(d)[0]?.rsvp ?? d.ajustes.vistoHasta } }));
-
   const evento = parsearFecha(fecha);
-  const prog = progresoChecklist(doc.tareas);
-  const vencidos = doc.pagos.filter(pagoVencido).length;
-  const detalleEvento = evento
-    ? `${evento.toLocaleDateString("es-AR", { day: "numeric", month: "short", year: "numeric" }).replace(/\./g, "")} · ${falta(evento).texto}`
-    : undefined;
+  const tope = topeConfirmar(doc.ajustes.limite, cierre, evento);
+  const lista = completo ? urgentes(doc, evento, tope ? aISO(tope) : "") : [];
+  const seccion = seccionDe(vista);
 
-  const grupos: ItemMenu[][] = completo
-    ? [
-        [
-          { id: "resumen", nombre: "Resumen" },
-          { id: "checklist", nombre: "Checklist", dato: prog.total ? `${prog.hechas}/${prog.total}` : undefined },
-          { id: "cronograma", nombre: "Cronograma" },
-        ],
-        [
-          { id: "invitados", nombre: "Invitados", dato: String(doc.invitados.length) },
-          { id: "links", nombre: "Links", dato: String(doc.invitados.filter((i) => i.enlace).length) },
-          { id: "mesas", nombre: "Mesas", dato: nuevasSinMesa ? `${nuevasSinMesa} por ubicar` : m.mesas ? `${m.sentados}/${m.esperados}` : undefined },
-          { id: "salon", nombre: "Salón", dato: `${Math.round(m.areaTotal)} m²` },
-        ],
-        [
-          { id: "equipo", nombre: "Equipo", dato: doc.equipo.length ? String(doc.equipo.length) : undefined },
-          { id: "presupuesto", nombre: "Presupuesto", dato: vencidos ? `${vencidos} ${vencidos === 1 ? "vencido" : "vencidos"}` : undefined },
-        ],
-        [{ id: "estilo", nombre: "Estilo" }],
-      ]
-    : [];
-
-  const elegir = (id: string) => {
-    setVista(id as Vista);
-    setMenuAbierto(false);
-    window.scrollTo({ top: 0 });
-  };
+  const secciones = SECCIONES.map((s) => ({
+    id: s.id,
+    nombre: s.nombre,
+    icono: s.icono,
+    pendientes: lista.filter((u) => u.seccion === s.id).length || undefined,
+  }));
 
   const textoGuardado: Record<EstadoGuardado, string> = {
     guardado: "Guardado",
-    pendiente: "Cambios sin guardar",
+    pendiente: "Guardando…",
     guardando: "Guardando…",
     error: "No se pudo guardar",
     conflicto: "Editado en otro dispositivo",
   };
 
-  const acciones = (
-    <div className="pnl-cabecera__acciones">
-            <span className={`pnl-guardado pnl-guardado--${guardado}`} aria-live="polite">
-              {textoGuardado[guardado]}
-              {guardado === "error" && (
-                <button className="pnl-enlace" onClick={() => { setGuardado("pendiente"); }}>
-                  Reintentar
-                </button>
-              )}
-            </span>
-            <span className="pnl-historial" role="group" aria-label="Historial">
-              <button className="pnl-btn pnl-btn--icono" onClick={deshacer} disabled={!pilas.atras} title="Deshacer (Ctrl+Z)" aria-label="Deshacer">
-                <svg viewBox="0 0 16 16" aria-hidden><path d="M5 3 2 6l3 3M2.5 6H10a4 4 0 0 1 0 8H7" /></svg>
-              </button>
-              <button className="pnl-btn pnl-btn--icono" onClick={rehacer} disabled={!pilas.adelante} title="Rehacer (Ctrl+Shift+Z)" aria-label="Rehacer">
-                <svg viewBox="0 0 16 16" aria-hidden><path d="m11 3 3 3-3 3M13.5 6H6a4 4 0 0 0 0 8h3" /></svg>
-              </button>
-            </span>
-            <a className="pnl-btn" href={enlaceInvitacion} target="_blank" rel="noreferrer">
-              Ver<span className="pnl-solo-ancho"> invitación</span>
-            </a>
-            <button className="pnl-btn pnl-btn--lleno" onClick={exportar}>
-              <span className="pnl-solo-ancho">Bajar </span>Excel
-            </button>
-          </div>
+  const ponerLimite = (limite: string) => cambiar((d) => ({ ...d, ajustes: { ...d.ajustes, limite } }), "limite");
+
+  const estado = (
+    <span className={`pnl-guardado pnl-guardado--${guardado}`} aria-live="polite">
+      {textoGuardado[guardado]}
+      {guardado === "error" && (
+        <button className="pnl-enlace" onClick={() => setGuardado("pendiente")}>Reintentar</button>
+      )}
+    </span>
   );
 
-  const bandas = (
-    <>
-      {guardado === "conflicto" && (
-        <div className="pnl-banda" role="alert">
-          <p>Alguien editó el panel desde otro dispositivo mientras lo tenías abierto.</p>
-          <button className="pnl-btn pnl-btn--lleno" onClick={traerLoUltimo}>
-            Traer lo último
-          </button>
-        </div>
-      )}
-
-      {nuevas.length > 0 && (
-        <section className="pnl-novedades" aria-label="Novedades">
-          <div className="pnl-novedades__cabeza">
-            <p className="pnl-h2">
-              {nuevas.length === 1 ? "1 respuesta nueva" : `${nuevas.length} respuestas nuevas`} desde tu última visita
-            </p>
-            <div className="pnl-ficha__botones">
-              {nuevasSinMesa > 0 && vista !== "mesas" && (
-                <button className="pnl-btn pnl-btn--lleno" onClick={() => setVista("mesas")}>
-                  Ubicar {nuevasSinMesa === 1 ? "en su mesa" : "en mesas"}
-                </button>
-              )}
-              <button className="pnl-btn" onClick={marcarVisto}>Listo, ya las vi</button>
-            </div>
-          </div>
-          <ul className="pnl-novedades__lista">
-            {nuevas.slice(0, 6).map((i) => (
-              <li key={i.id}>
-                <span className={`pnl-punto pnl-punto--${i.estado}`} aria-hidden />
-                <span className="pnl-novedades__nombre">{i.nombre}</span>
-                <span className="pnl-tenue">
-                  {i.estado === "confirmado" ? `confirmó ${i.personas}` : "no viene"}
-                  {completo && i.estado === "confirmado" && (i.mesa ? ` · ${nombreMesa.get(i.mesa)}` : " · sin mesa")}
-                </span>
-              </li>
-            ))}
-            {nuevas.length > 6 && <li className="pnl-tenue">y {nuevas.length - 6} más</li>}
-          </ul>
-        </section>
-      )}
-
-    </>
+  const historial = (
+    <span className="pnl-historial" role="group" aria-label="Historial">
+      <button className="pnl-btn pnl-btn--icono" onClick={deshacer} disabled={!pilas.atras} title="Deshacer (Ctrl+Z)" aria-label="Deshacer"><Icono n="deshacer" /></button>
+      <button className="pnl-btn pnl-btn--icono" onClick={rehacer} disabled={!pilas.adelante} title="Rehacer (Ctrl+Shift+Z)" aria-label="Rehacer"><Icono n="rehacer" /></button>
+    </span>
   );
 
-  /* El plan básico no tiene menú: una sola sección, como siempre. */
+  const conflicto = guardado === "conflicto" && (
+    <div className="pnl-banda" role="alert">
+      <p>Alguien editó el panel desde otro dispositivo mientras lo tenías abierto.</p>
+      <button className="pnl-btn pnl-btn--lleno" onClick={traerLoUltimo}>Traer lo último</button>
+    </div>
+  );
+
+  /* El plan básico tiene una sola pantalla: no lleva menú. */
   if (!completo) {
     return (
-      <div className={`pnl pnl--base-${tema.base} pnl--sobrio`} style={estiloTema}>
-        <header className="pnl-cabecera">
-          <div className="pnl-cabecera__fila">
-            <p className="pnl-rotulo">
-              Panel del evento <span aria-hidden>·</span> Plan {NOMBRE_PLAN[plan]}
-            </p>
-            {acciones}
-          </div>
-          <div className="pnl-encabezado">
-            <h1 className="pnl-titulo">{nombres}</h1>
-            <Fechas
-              fecha={fecha}
-              cierre={cierre}
-              limite={doc.ajustes.limite}
-              pendientes={m.pendientes}
-              onLimite={(limite) => cambiar((d) => ({ ...d, ajustes: { ...d.ajustes, limite } }), "limite")}
-            />
-          </div>
-        </header>
-        {bandas}
-        <main className="pnl-cuerpo">
-          <Invitados doc={doc} cambiar={cambiar} completo={false} nombres={nombres} enlaceInvitacion={enlaceInvitacion} />
-        </main>
+      <div className={`pnl pnl--base-${tema.base}`} style={estiloTema}>
+        <Ranura.Provider value={ranura}>
+          <header className="pnl-basico">
+            <div className="pnl-basico__quien">
+              <h1 className="pnl-basico__titulo">{nombres}</h1>
+              <p className="pnl-nota">Plan {NOMBRE_PLAN[plan]}</p>
+            </div>
+            <div className="pnl-cabeza__der">
+              {estado}
+              {historial}
+              <a className="pnl-btn" href={enlaceInvitacion} target="_blank" rel="noreferrer">Ver invitación</a>
+              <button className="pnl-btn" onClick={exportar}>Bajar Excel</button>
+              <span className="pnl-ranura" ref={setRanura} />
+            </div>
+          </header>
+          {conflicto}
+          <main className="pnl-cuerpo">
+            <div className="pnl-tarjeta">
+              <Fechas fecha={fecha} cierre={cierre} limite={doc.ajustes.limite} pendientes={m.pendientes} onLimite={ponerLimite} />
+            </div>
+            <Invitados doc={doc} cambiar={cambiar} completo={false} nombres={nombres} enlaceInvitacion={enlaceInvitacion} />
+          </main>
+        </Ranura.Provider>
       </div>
     );
   }
 
   return (
     <div className={`pnl pnl--base-${tema.base}`} style={estiloTema}>
-      <div className="pnl-app">
+      <div className="pnl-app" data-angosto={angosto || undefined}>
         <Menu
           nombres={nombres}
-          detalle={detalleEvento}
-          plan={NOMBRE_PLAN[plan]}
-          grupos={grupos}
-          actual={vista}
-          abierto={menuAbierto}
-          onElegir={elegir}
-          onCerrar={() => setMenuAbierto(false)}
+          fecha={evento ? evento.toLocaleDateString("es-AR", { weekday: "short", day: "numeric", month: "short", year: "numeric" }).replace(/[.,]/g, "") : undefined}
+          falta={evento ? falta(evento).texto.replace(/^./, (c) => c.toUpperCase()) : undefined}
+          secciones={secciones}
+          principales={EN_EL_PIE}
+          actual={seccion.id}
+          angosto={angosto}
+          masAbierto={masAbierto}
+          enlaceInvitacion={enlaceInvitacion}
+          onElegir={irASeccion}
+          onAngosto={alternarAngosto}
+          onMas={setMasAbierto}
+          onExcel={exportar}
         />
-        <div className="pnl-app__col" inert={menuAbierto}>
-          <header className="pnl-tope">
-            <button className="pnl-btn pnl-tope__menu" onClick={() => setMenuAbierto(true)} aria-expanded={menuAbierto}>
-              Menú
-            </button>
-            <h1 className="pnl-tope__titulo">{TITULO_VISTA[vista]}</h1>
-            {acciones}
-          </header>
-          {bandas}
-          <main className="pnl-cuerpo">
-        {vista === "resumen" && (
-          <>
-            {completo && (
-              <div className="pnl-resumen-fechas">
-                <Fechas
-                  fecha={fecha}
-                  cierre={cierre}
-                  limite={doc.ajustes.limite}
-                  pendientes={m.pendientes}
-                  onLimite={(limite) => cambiar((d) => ({ ...d, ajustes: { ...d.ajustes, limite } }), "limite")}
-                />
+
+        <Ranura.Provider value={ranura}>
+          <div className="pnl-col" inert={masAbierto}>
+            <header className="pnl-cabeza">
+              <div className="pnl-cabeza__izq">
+                <h1 className="pnl-cabeza__titulo">{vista === "inicio" ? <><span data-en="menu">Inicio</span><span data-en="solo">{nombres}</span></> : seccion.nombre}</h1>
+                {seccion.vistas.length > 1 && (
+                  <div className="pnl-pestanas" role="group" aria-label={`Formas de ver ${seccion.nombre}`}>
+                    {seccion.vistas.map((v) => (
+                      <button key={v.id} aria-pressed={vista === v.id} onClick={() => ir(v.id)}>{v.nombre}</button>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-            <Resumen doc={doc} irA={setVista} evento={evento} />
-          </>
-        )}
-        {vista === "checklist" && completo && <Checklist doc={doc} cambiar={cambiar} evento={evento} />}
-        {vista === "cronograma" && completo && (
-          <Cronograma doc={doc} cambiar={cambiar} evento={evento} nombres={nombres} fechaTexto={fecha} irA={setVista} />
-        )}
-        {vista === "equipo" && completo && <Equipo doc={doc} cambiar={cambiar} />}
-        {vista === "presupuesto" && completo && <Presupuesto doc={doc} cambiar={cambiar} />}
-        {vista === "invitados" && (
-          <Invitados doc={doc} cambiar={cambiar} completo={completo} nombres={nombres} enlaceInvitacion={enlaceInvitacion} />
-        )}
-        {vista === "links" && completo && <Links doc={doc} cambiar={cambiar} slug={slug} nombres={nombres} />}
-        {vista === "mesas" && completo && <Mesas doc={doc} cambiar={cambiar} irASalon={irASalon} />}
-        {vista === "salon" && completo && <Salon doc={doc} cambiar={cambiar} seleccionInicial={selSalon} />}
-        {vista === "estilo" && completo && <Estilo tema={doc.tema} nombres={nombres} cambiar={cambiar} />}
-          </main>
-        </div>
+              <div className="pnl-cabeza__der">
+                {estado}
+                {historial}
+                <span className="pnl-ranura" ref={setRanura} />
+              </div>
+            </header>
+
+            {conflicto}
+
+            <main className="pnl-cuerpo" key={vista}>
+              {vista === "inicio" && (
+                <Inicio doc={doc} cambiar={cambiar} evento={evento} urgentes={lista} fecha={fecha} cierre={cierre} onLimite={ponerLimite} ir={ir} />
+              )}
+              {vista === "invitados" && <Invitados doc={doc} cambiar={cambiar} completo nombres={nombres} enlaceInvitacion={enlaceInvitacion} />}
+              {vista === "links" && <Links doc={doc} cambiar={cambiar} slug={slug} nombres={nombres} />}
+              {vista === "mesas" && <Mesas doc={doc} cambiar={cambiar} irASalon={irASalon} />}
+              {vista === "salon" && <Salon doc={doc} cambiar={cambiar} seleccionInicial={selSalon} />}
+              {vista === "tareas" && <Checklist doc={doc} cambiar={cambiar} evento={evento} />}
+              {vista === "fechas" && <PorFecha doc={doc} cambiar={cambiar} evento={evento} nombres={nombres} ir={ir} />}
+              {vista === "dia" && <ElDia doc={doc} cambiar={cambiar} nombres={nombres} fechaTexto={fecha} />}
+              {vista === "equipo" && <Equipo doc={doc} cambiar={cambiar} />}
+              {vista === "presupuesto" && <Presupuesto doc={doc} cambiar={cambiar} />}
+              {vista === "estilo" && <Estilo tema={doc.tema} nombres={nombres} cambiar={cambiar} />}
+            </main>
+          </div>
+        </Ranura.Provider>
       </div>
     </div>
   );

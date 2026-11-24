@@ -29,11 +29,15 @@ const cambiar = () => {};
 
 const pantallas = [
   ["Salón", "../src/components/panel/Salon.tsx", "Salon", { doc, cambiar }, ["Contale cómo es el salón", "Atajos", "pnl-plano"]],
-  ["Mesas", "../src/components/panel/Mesas.tsx", "Mesas", { doc, cambiar, irASalon: () => {} }, ["Sentar solos", "Cuando alguien confirma", "Principal"]],
-  ["Invitados", "../src/components/panel/Invitados.tsx", "Invitados", { doc, cambiar, completo: true, nombres: "Alan & Sofía", enlaceInvitacion: "/i/rosa" }, ["Familia Gómez", "Pegar lista"]],
+  ["Mesas", "../src/components/panel/Mesas.tsx", "Mesas", { doc, cambiar, irASalon: () => {} }, ["Cuando alguien confirma", "Sin mesa", "Opciones"]],
+  ["Invitados", "../src/components/panel/Invitados.tsx", "Invitados", { doc, cambiar, completo: true, nombres: "Alan & Sofía", enlaceInvitacion: "/i/rosa" }, ["Familia Gómez", "Sin respuesta"]],
   ["Links", "../src/components/panel/Links.tsx", "Links", { doc, cambiar, slug: "rosa", nombres: "Alan & Sofía" }, ["Evento cerrado", "Te esperamos, Familia Gómez"]],
-  ["Resumen", "../src/components/panel/Resumen.tsx", "Resumen", { doc, irA: () => {} }, ["Qué falta", "Para el catering"]],
-  ["Panel", "../src/components/panel/Panel.tsx", "Panel", { slug: "rosa", nombres: "Alan & Sofía", fecha: "15 de Noviembre 2026", plan: "completa-plus", inicial: doc, enlaceInvitacion: "/i/rosa" }, ["Deshacer", "respuesta nueva", "Links"]],
+  ["Inicio", "../src/components/panel/Inicio.tsx", "Inicio", { doc, cambiar, evento: new Date(2027, 2, 13, 20), urgentes: [], fecha: "13 de Marzo 2027", onLimite: () => {}, ir: () => {} }, ["Nada urgente", "Lo que sigue", "Para el catering"]],
+  ["Tareas", "../src/components/panel/Checklist.tsx", "Checklist", { doc, cambiar, evento: null }, ["Armá tu checklist"]],
+  ["El día", "../src/components/panel/Cronograma.tsx", "ElDia", { doc, cambiar, nombres: "Alan & Sofía", fechaTexto: "" }, ["minuto a minuto"]],
+  ["Equipo", "../src/components/panel/Equipo.tsx", "Equipo", { doc, cambiar }, ["Todavía no cargaste"]],
+  ["Presupuesto", "../src/components/panel/Presupuesto.tsx", "Presupuesto", { doc, cambiar }, ["por pagar", "Por rubro"]],
+  ["Panel", "../src/components/panel/Panel.tsx", "Panel", { slug: "rosa", nombres: "Alan & Sofía", fecha: "15 de Noviembre 2026", plan: "completa-plus", inicial: doc, enlaceInvitacion: "/i/rosa" }, ["Deshacer", "Para resolver", "Presupuesto", "Ver invitación"]],
 ];
 
 let fallas = 0;

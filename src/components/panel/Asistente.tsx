@@ -136,13 +136,6 @@ export function Asistente({ doc, cambiar }: { doc: DocPanel; cambiar: Cambiar })
 
   return (
     <section className="pnl-asistente" aria-label="Asistente del salón">
-      <div className="pnl-asistente__cabeza">
-        <div>
-          <p className="pnl-h2">Contale cómo es el salón</p>
-          <p className="pnl-nota">Escribilo o dictalo como se lo dirías a alguien. Te muestro cómo queda antes de cambiar nada.</p>
-        </div>
-      </div>
-
       <div className={`pnl-asistente__entrada${escuchando ? " es-escuchando" : ""}`}>
         <textarea
           className="pnl-textarea pnl-asistente__texto"

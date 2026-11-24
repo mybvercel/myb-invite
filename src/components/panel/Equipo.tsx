@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { formatearMonto, idNuevo, rubrosSinCubrir } from "@/panel/logica";
 import { nombreRubro, RUBROS, type DocPanel, type EstadoProveedor, type Responsable, type Rubro } from "@/panel/tipos";
+import { Icono } from "./iconos";
 import type { Cambiar } from "./Panel";
+import { AccionesVista } from "./Ranura";
 
 const ESTADOS: { id: EstadoProveedor; nombre: string }[] = [
   { id: "buscando", nombre: "Buscando" },
@@ -18,7 +20,7 @@ const nombreEstado = (e: EstadoProveedor) => ESTADOS.find((x) => x.id === e)?.no
 function whatsapp(tel: string) {
   const d = tel.replace(/\D/g, "").replace(/^0+/, "");
   if (!d) return "";
-  return `https://wa.me/${d.startsWith("54") ? d : `54${d}`}`;
+  return `https://wa.me/${d.startsWith("54") ? d : `549${d}`}`;
 }
 
 const nuevo = (rubro: Rubro, nombre: string, esPersona: boolean): Responsable => ({
@@ -69,29 +71,23 @@ export function Equipo({ doc, cambiar }: { doc: DocPanel; cambiar: Cambiar }) {
 
   return (
     <div className="pnl-seccion">
-      <section className="pnl-equipo__cabeza">
-        <p className="pnl-nota pnl-num">
-          {cuenta("contratado")} contratados · {cuenta("cotizando")} cotizando · {cuenta("buscando")} buscando
-        </p>
-        <button className="pnl-btn pnl-btn--lleno" onClick={() => setAlta({ rubro: sinCubrir[0] ?? "fotografia" })}>
-          Agregar
-        </button>
-      </section>
+      <AccionesVista>
+        <button className="pnl-btn pnl-btn--lleno" onClick={() => setAlta({ rubro: sinCubrir[0] ?? "fotografia" })}><Icono n="sumar" />Agregar</button>
+      </AccionesVista>
 
-      {alta && <Alta rubro={alta.rubro} onAgregar={agregar} onCancelar={() => setAlta(null)} />}
+      {alta && <Alta key={alta.rubro} rubro={alta.rubro} onAgregar={agregar} onCancelar={() => setAlta(null)} />}
 
       {sinCubrir.length > 0 && (
-        <section className="pnl-resumen__bloque">
-          <h2 className="pnl-h2">Sin cubrir</h2>
-          <p className="pnl-nota">Tu checklist tiene tareas de estos rubros y todavía no cargaste a nadie.</p>
-          <ul className="pnl-sincubrir">
+        <section className="pnl-tarjeta">
+          <div className="pnl-tarjeta__cabeza">
+            <h2 className="pnl-h2">Todavía sin nadie</h2>
+            <span className="pnl-nota">Lo pide tu checklist. Tocá uno para asignarlo.</span>
+          </div>
+          <div className="pnl-sincubrir">
             {sinCubrir.map((r) => (
-              <li key={r}>
-                <span>{nombreRubro(r)}</span>
-                <button className="pnl-enlace" onClick={() => setAlta({ rubro: r })}>Asignar</button>
-              </li>
+              <button key={r} className="pnl-chip" onClick={() => setAlta({ rubro: r })}><Icono n="sumar" />{nombreRubro(r)}</button>
             ))}
-          </ul>
+          </div>
         </section>
       )}
 
@@ -100,6 +96,13 @@ export function Equipo({ doc, cambiar }: { doc: DocPanel; cambiar: Cambiar }) {
           Todavía no cargaste a nadie. Sumá al fotógrafo, al DJ, al catering o a quien te ayude con los souvenirs.
         </p>
       ) : (
+        <section className="pnl-tarjeta">
+        <div className="pnl-tarjeta__cabeza">
+          <h2 className="pnl-h2">Quién se encarga</h2>
+          <span className="pnl-nota">
+            {[[cuenta("contratado"), "contratados"], [cuenta("cotizando"), "cotizando"], [cuenta("buscando"), "buscando"]].filter(([n]) => n).map(([n, t]) => `${n} ${t}`).join(", ")}
+          </span>
+        </div>
         <ul className="pnl-equipo">
           {lista.map((r, i) => {
             const nuevaSeccion = i === 0 || lista[i - 1].rubro !== r.rubro;
@@ -118,6 +121,7 @@ export function Equipo({ doc, cambiar }: { doc: DocPanel; cambiar: Cambiar }) {
             );
           })}
         </ul>
+        </section>
       )}
     </div>
   );

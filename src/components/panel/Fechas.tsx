@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { parsearFecha } from "@/invitaciones/fecha";
+import { diasHasta } from "@/panel/logica";
 
 /**
  * Las dos fechas que manejan todo: el día del evento y el límite para
@@ -12,9 +13,7 @@ import { parsearFecha } from "@/invitaciones/fecha";
  * dice la invitación ("antes del 15 de octubre").
  */
 
-const DIA = 86_400_000;
-
-const aISO = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+export const aISO = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /** "AAAA-MM-DD" → fecha local al final de ese día. */
 const deISO = (s: string) => {
@@ -23,11 +22,23 @@ const deISO = (s: string) => {
 };
 
 export function falta(f: Date) {
-  const dias = Math.ceil((f.getTime() - Date.now()) / DIA);
+  const dias = diasHasta(f);
   if (dias > 1) return { texto: `faltan ${dias} días`, vencido: false };
   if (dias === 1) return { texto: "es mañana", vencido: false };
   if (dias === 0) return { texto: "es hoy", vencido: false };
   return { texto: `pasó hace ${-dias} ${dias === -1 ? "día" : "días"}`, vencido: true };
+}
+
+/**
+ * Hasta cuándo pueden confirmar: lo que puso el organizador o, si nunca lo
+ * tocó, lo que dice la invitación. Ese texto no dice el año: si queda después
+ * del evento, es del año anterior.
+ */
+export function topeConfirmar(limite: string, cierre: string | undefined, evento: Date | null): Date | null {
+  if (limite) return deISO(limite);
+  const tope = cierre ? parsearFecha(cierre, 23) : null;
+  if (tope && evento && tope > evento) return new Date(tope.getFullYear() - 1, tope.getMonth(), tope.getDate(), 23);
+  return tope;
 }
 
 function Bloque({ rotulo, fecha, extra, vencido, onCambiar }: { rotulo: string; fecha: Date; extra: string; vencido?: boolean; onCambiar?: () => void }) {
@@ -71,11 +82,7 @@ export function Fechas({
   const [editando, setEditando] = useState(false);
   const evento = parsearFecha(fecha);
 
-  // El texto de la invitación no dice el año: si queda después del evento,
-  // es del año anterior ("antes del 15 de octubre" para un casamiento en noviembre).
-  let tope = limite ? deISO(limite) : cierre ? parsearFecha(cierre, 23) : null;
-  if (tope && evento && !limite && tope > evento) tope = new Date(tope.getFullYear() - 1, tope.getMonth(), tope.getDate(), 23);
-
+  const tope = topeConfirmar(limite, cierre, evento);
   const f = tope ? falta(tope) : null;
 
   return (

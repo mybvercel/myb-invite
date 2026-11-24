@@ -4,8 +4,10 @@ import { useMemo, useState } from "react";
 import { afinidadesRotas, conMiembro, metricas, miembrosDe, nombrePorEtiquetas, norm, novedades, nuevoElemento, ocupacion, ocupantes, porSentar, sentar } from "@/panel/logica";
 import type { Ajustes, DocPanel, Elemento, Invitado, Miembro } from "@/panel/tipos";
 import type { Cambiar } from "./Panel";
-import { Cifra, EditorEtiquetas } from "./piezas";
+import { Icono } from "./iconos";
+import { EditorEtiquetas } from "./piezas";
 import { Plano } from "./Plano";
+import { AccionesVista } from "./Ranura";
 
 /** Lo que se sienta de una vez: una familia entera, una fila suelta, o una sola persona. */
 type Unidad = {
@@ -27,6 +29,16 @@ const iniciales = (n: string) =>
     .slice(0, 2)
     .map((p) => p.charAt(0).toUpperCase())
     .join("") || "?";
+
+/** Las sillas de la mesa, una por una: llenas las ocupadas. En las muy grandes, una barra. */
+function Sillas({ n, cap }: { n: number; cap: number }) {
+  if (cap > 16) return <span className={`pnl-barra${n > cap ? " es-pasada" : ""}`} aria-hidden><span className="pnl-barra__si" style={{ transform: `scaleX(${Math.min(1, n / cap)})` }} /></span>;
+  return (
+    <span className="pnl-sillas" aria-hidden>
+      {Array.from({ length: Math.max(cap, n) }, (_, k) => <i key={k} className={k >= cap ? "es-pasada" : k < n ? "es-ocupada" : ""} />)}
+    </span>
+  );
+}
 
 /** Una persona, como ficha chica: sus iniciales y su nombre. Se toca para elegirla o se arrastra. */
 function Persona({ m, elegida, onElegir, onArrastrar, onQuitar }: { m: Miembro; elegida?: boolean; onElegir: () => void; onArrastrar: () => void; onQuitar?: () => void }) {
@@ -84,7 +96,9 @@ export function Mesas({ doc, cambiar, irASalon }: { doc: DocPanel; cambiar: Camb
   const [elegida, setElegida] = useState<Unidad | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
   const [resaltada, setResaltada] = useState<string | null>(null);
-  const [verPlano, setVerPlano] = useState(true);
+  const [verPlano, setVerPlano] = useState(false);
+  /** Mesas con sus personas o sus opciones a la vista. */
+  const [detalle, setDetalle] = useState<Set<string>>(new Set());
   const [resultado, setResultado] = useState("");
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
 
@@ -112,6 +126,14 @@ export function Mesas({ doc, cambiar, irASalon }: { doc: DocPanel; cambiar: Camb
     nuevo: false,
     miembro: { inv: inv.id, id: m.id },
   });
+
+  const alternarDetalle = (clave: string) =>
+    setDetalle((a) => {
+      const n = new Set(a);
+      if (n.has(clave)) n.delete(clave);
+      else n.add(clave);
+      return n;
+    });
 
   const alternar = (clave: string) =>
     setAbiertas((a) => {
@@ -170,8 +192,8 @@ export function Mesas({ doc, cambiar, irASalon }: { doc: DocPanel; cambiar: Camb
   };
 
   const ajustes = (
-    <fieldset className="pnl-ajustes">
-      <legend className="pnl-rotulo">Cuando alguien confirma</legend>
+    <details className="pnl-plegable pnl-ajustes">
+      <summary>Cuando alguien confirma</summary>
       <label className="pnl-check">
         <input type="checkbox" checked={doc.ajustes.porEtiqueta} onChange={(e) => ponerAjuste({ porEtiqueta: e.target.checked })} />
         <span>Si es de una familia con mesa etiquetada, sentarlo en esa mesa</span>
@@ -185,7 +207,7 @@ export function Mesas({ doc, cambiar, irASalon }: { doc: DocPanel; cambiar: Camb
           ? "Igual te aviso quién se anotó y dónde quedó, y lo podés mover."
           : "Apagado: te aviso quién se anotó y lo ubicás vos."}
       </p>
-    </fieldset>
+    </details>
   );
 
   if (!mesas.length) {
@@ -209,44 +231,51 @@ export function Mesas({ doc, cambiar, irASalon }: { doc: DocPanel; cambiar: Camb
 
   return (
     <div className="pnl-seccion">
-      <div className="pnl-mesas__arriba">
-        <div className="pnl-cifras">
-          <Cifra valor={m.sentados} de={m.esperados} etiqueta="Personas sentadas" fuerte />
-          <Cifra valor={m.lugares} etiqueta="Sillas" />
-          <Cifra valor={m.mesas} etiqueta="Mesas" />
-          <Cifra valor={Math.max(0, m.lugares - m.esperados)} etiqueta="Sillas de sobra" />
-        </div>
-        <div className="pnl-ficha__botones pnl-ficha__botones--izq">
-          <button className="pnl-btn pnl-btn--lleno" onClick={() => automatico(false)} disabled={!unidades.length}>Sentar solos a los que faltan</button>
-          <button className="pnl-btn" onClick={() => automatico(true)}>Rehacer todo</button>
-          <button className="pnl-btn" onClick={agregarMesa}>+ Mesa</button>
-          <button className="pnl-btn" onClick={() => setVerPlano(!verPlano)} aria-pressed={verPlano}>{verPlano ? "Ocultar plano" : "Ver plano"}</button>
+      <AccionesVista>
+        <button className="pnl-btn" onClick={agregarMesa}><Icono n="sumar" />Mesa</button>
+        <button className="pnl-btn pnl-btn--lleno" onClick={() => automatico(false)} disabled={!unidades.length}>Sentar solos</button>
+      </AccionesVista>
+
+      <div className="pnl-herramientas">
+        <p className="pnl-mesas__cuenta">
+          <b className="pnl-num">{m.sentados}</b> de <span className="pnl-num">{m.esperados}</span> con lugar
+          <span className="pnl-nota">
+            {m.lugares} sillas en {m.mesas} {m.mesas === 1 ? "mesa" : "mesas"}
+            {m.lugares < m.esperados ? `, faltan ${m.esperados - m.lugares}` : ""}
+          </span>
+        </p>
+        <div className="pnl-herramientas__der">
+          <button className="pnl-enlace" onClick={() => automatico(true)}>Rehacer todo</button>
+          <div className="pnl-filtros" role="group" aria-label="Cómo ver las mesas">
+            <button aria-pressed={!verPlano} onClick={() => setVerPlano(false)}>Tarjetas</button>
+            <button aria-pressed={verPlano} onClick={() => setVerPlano(true)}>Plano</button>
+          </div>
         </div>
       </div>
-      {resultado && <p className="pnl-nota" role="status">{resultado}</p>}
+      {resultado && <p className="pnl-aviso-suave" role="status">{resultado}</p>}
       {rotas.length > 0 && (
         <ul className="pnl-avisos" aria-label="Afinidades que no se cumplen">
           {rotas.map((r) => (
             <li key={r.af.id} className={`pnl-aviso pnl-aviso--${r.af.tipo === "separados" ? "alerta" : "consejo"}`}>
-              <span className="pnl-aviso__marca" aria-hidden>{r.af.tipo === "separados" ? "!" : "→"}</span>
-              <span>
-                {r.af.tipo === "separados"
-                  ? `${r.a.nombre} y ${r.b.nombre} están juntos en ${nombreMesaDe(r.mesa)} y marcaste que no.`
-                  : `${r.a.nombre} y ${r.b.nombre} querían sentarse juntos y están en mesas distintas.`}
-              </span>
+              {r.af.tipo === "separados"
+                ? `${r.a.nombre} y ${r.b.nombre} están juntos en ${nombreMesaDe(r.mesa)} y marcaste que no.`
+                : `${r.a.nombre} y ${r.b.nombre} querían sentarse juntos y están en mesas distintas.`}
             </li>
           ))}
         </ul>
       )}
 
       <div className="pnl-mesas">
-        <aside className="pnl-mesas__espera" aria-label="Sin mesa">
-          <p className="pnl-rotulo">Sin mesa · {unidades.reduce((t, u) => t + u.personas, 0)}</p>
+        <aside className="pnl-tarjeta pnl-mesas__espera" aria-label="Sin mesa">
+          <div className="pnl-tarjeta__cabeza">
+            <h2 className="pnl-h2">Sin mesa</h2>
+            <span className="pnl-nota pnl-num">{unidades.reduce((t, u) => t + u.personas, 0)}</span>
+          </div>
           {unidades.length === 0 ? (
             <p className="pnl-nota">Todos tienen lugar.</p>
           ) : (
             <>
-              <p className="pnl-nota">{elegida ? `Ahora tocá la mesa para ${elegida.nombre}, en la lista o en el plano.` : "Tocá una familia y después su mesa."}</p>
+              <p className="pnl-nota">{elegida ? `Ahora tocá la mesa para ${elegida.nombre}.` : "Tocá una familia y después su mesa, o arrastrala."}</p>
               <ul className="pnl-mesas__unidades">
                 {unidades.map((u) => (
                   <li key={u.clave}>
@@ -266,8 +295,8 @@ export function Mesas({ doc, cambiar, irASalon }: { doc: DocPanel; cambiar: Camb
                       <span className="pnl-num">{u.personas}</span>
                     </button>
                     {u.personas > 1 && (
-                      <button className="pnl-enlace pnl-unidad__ver" onClick={() => alternar(u.clave)} aria-expanded={abiertas.has(u.clave)}>
-                        {abiertas.has(u.clave) ? "Ocultar" : "Personas"}
+                      <button className="pnl-btn--icono pnl-unidad__ver" onClick={() => alternar(u.clave)} aria-expanded={abiertas.has(u.clave)} aria-label={`Ver las personas de ${u.nombre}`} title="Ver las personas">
+                        <Icono n="flecha" />
                       </button>
                     )}
                     </div>
@@ -301,18 +330,19 @@ export function Mesas({ doc, cambiar, irASalon }: { doc: DocPanel; cambiar: Camb
             <div className="pnl-mesas__plano">
               <Plano salon={doc.salon} ocupacion={ocup} seleccion={resaltada} onSeleccionar={tocarEnPlano} />
               <div className="pnl-salon__barra">
-                <span className="pnl-nota">Mismo plano que en Salón. Para mover mesas, andá a Salón.</span>
-                <button className="pnl-enlace" onClick={() => irASalon(resaltada ?? undefined)}>Editar plano</button>
+                <span className="pnl-nota">{elegida ? `Tocá la mesa para ${elegida.nombre}` : "Tocá una mesa para ver quiénes están"}</span>
+                <button className="pnl-enlace" onClick={() => irASalon(resaltada ?? undefined)}>Mover las mesas</button>
               </div>
             </div>
           )}
 
           <ul className="pnl-mesas__grilla">
-            {mesas.map((mesa) => {
+            {mesas.filter((mesa) => !verPlano || mesa.id === resaltada).map((mesa) => {
               const n = ocup.get(mesa.id) ?? 0;
               const cap = mesa.capacidad ?? 0;
               const aca = ocupantes(doc.invitados, mesa.id);
               const entra = elegida ? cap - n >= elegida.personas : true;
+              const conOpciones = detalle.has(mesa.id);
               const etiquetas = mesa.etiquetas ?? [];
               const sugerido = nombrePorEtiquetas(etiquetas);
 
@@ -333,7 +363,7 @@ export function Mesas({ doc, cambiar, irASalon }: { doc: DocPanel; cambiar: Camb
                   onDrop={(e) => { e.preventDefault(); setSobre(null); soltarEn(mesa.id, elegida); }}
                   onClick={() => elegida && soltarEn(mesa.id, elegida)}
                 >
-                  <div className="pnl-mesa__cabeza">
+                  <div className="pnl-mesa__cabeza" onClick={(e) => !elegida && e.stopPropagation()}>
                     <input
                       className="pnl-mesa__nombre"
                       value={mesa.nombre}
@@ -343,13 +373,7 @@ export function Mesas({ doc, cambiar, irASalon }: { doc: DocPanel; cambiar: Camb
                     />
                     <span className="pnl-num">{n}/{cap}</span>
                   </div>
-                  <div className="pnl-mesa__barra" aria-hidden>
-                    <span style={{ width: `${Math.min(100, cap ? (n / cap) * 100 : 0)}%` }} />
-                  </div>
-
-                  <div onClick={(e) => e.stopPropagation()}>
-                    <EditorEtiquetas etiquetas={etiquetas} grupos={grupos} onCambiar={(e) => editarMesa(mesa.id, { etiquetas: e })} />
-                  </div>
+                  <Sillas n={n} cap={cap} />
 
                   {aca.length === 0 ? (
                     <p className="pnl-nota">{elegida ? (entra ? "Tocá para sentarlos acá" : "No entran") : "Vacía"}</p>
@@ -368,11 +392,14 @@ export function Mesas({ doc, cambiar, irASalon }: { doc: DocPanel; cambiar: Camb
                                 {nuevos.has(i.id) && <span className="pnl-marca pnl-unidad__nuevo">nuevo</span>}
                                 {i.grupo && norm(i.grupo) !== norm(i.nombre) && <span className="pnl-mesa__grupo">{i.grupo}</span>}
                               </span>
+                              {i.personas > 1 && (
+                                <button className="pnl-quitar pnl-girar" onClick={(e) => { e.stopPropagation(); alternarDetalle(`${mesa.id}:${i.id}`); }} aria-expanded={detalle.has(`${mesa.id}:${i.id}`)} aria-label={`Ver las personas de ${i.nombre}`} title="Ver las personas"><Icono n="flecha" /></button>
+                              )}
                               {conLaFamilia && (
-                                <button className="pnl-quitar" onClick={(e) => { e.stopPropagation(); asignar([i.id], null); }} aria-label={`Sacar a ${i.nombre} de ${mesa.nombre}`}>×</button>
+                                <button className="pnl-quitar" onClick={(e) => { e.stopPropagation(); asignar([i.id], null); }} aria-label={`Sacar a ${i.nombre} de ${mesa.nombre}`} title="Sacar de la mesa"><Icono n="cerrar" /></button>
                               )}
                             </div>
-                            {i.personas > 1 && (
+                            {i.personas > 1 && (!entera || detalle.has(`${mesa.id}:${i.id}`)) && (
                               <div className="pnl-personas pnl-personas--mesa">
                                 {miembros.map((mi) => {
                                   const unidad = unidadDePersona(i, mi);
@@ -396,14 +423,26 @@ export function Mesas({ doc, cambiar, irASalon }: { doc: DocPanel; cambiar: Camb
                   )}
 
                   <div className="pnl-mesa__pie" onClick={(e) => e.stopPropagation()}>
-                    <label className="pnl-check pnl-check--chico">
-                      <input type="checkbox" checked={!!mesa.principal} onChange={(e) => editarMesa(mesa.id, { principal: e.target.checked })} />
-                      Principal
-                    </label>
-                    {sugerido && sugerido !== mesa.nombre && (
-                      <button className="pnl-enlace" onClick={() => editarMesa(mesa.id, { nombre: sugerido.slice(0, 40) })}>Nombrarla así</button>
+                    {conOpciones ? (
+                      <>
+                        <EditorEtiquetas etiquetas={etiquetas} grupos={grupos} onCambiar={(e) => editarMesa(mesa.id, { etiquetas: e })} />
+                        <label className="pnl-check">
+                          <input type="checkbox" checked={!!mesa.principal} onChange={(e) => editarMesa(mesa.id, { principal: e.target.checked })} />
+                          Es la mesa principal
+                        </label>
+                        <div className="pnl-mesa__opciones">
+                          {sugerido && sugerido !== mesa.nombre && (
+                            <button className="pnl-enlace" onClick={() => editarMesa(mesa.id, { nombre: sugerido.slice(0, 40) })}>Ponerle {sugerido}</button>
+                          )}
+                          <button className="pnl-enlace" onClick={() => irASalon(mesa.id)}>Ver en el plano</button>
+                          <button className="pnl-enlace" onClick={() => alternarDetalle(mesa.id)}>Listo</button>
+                        </div>
+                      </>
+                    ) : (
+                      <button className="pnl-enlace" onClick={() => alternarDetalle(mesa.id)}>
+                        {etiquetas.length ? `Para ${etiquetas.join(", ")}` : "Opciones"}
+                      </button>
                     )}
-                    <button className="pnl-enlace" onClick={() => irASalon(mesa.id)}>En el plano</button>
                   </div>
                 </li>
               );
