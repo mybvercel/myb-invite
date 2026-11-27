@@ -1,5 +1,6 @@
 import { SILLA } from "@/panel/logica";
-import type { Elemento } from "@/panel/tipos";
+import { pisoDeZona, type Elemento } from "@/panel/tipos";
+import { RellenoPiso } from "./Pisos";
 
 /**
  * El mobiliario del plano, dibujado en planta como en un render de
@@ -442,11 +443,11 @@ const semilla = (id: string, k: number) => {
   return ((h >>> 0) % 1000) / 1000;
 };
 
-function Jardin({ e }: { e: Elemento }) {
+/** Dónde van los árboles de un jardín: pegados al borde y sin encimarse. Lo usa también la vista 3D. */
+export function arbolesDe(e: Elemento) {
   const w = ancho(e);
   const h = largo(e);
   const cuantos = Math.max(2, Math.min(9, Math.round((w * h) / 22)));
-  // Pegados al borde (el centro queda libre para usar) y sin encimarse.
   const arboles: { x: number; y: number; r: number }[] = [];
   for (let i = 0; arboles.length < cuantos && i < cuantos * 4; i++) {
     const borde = i % 4;
@@ -457,10 +458,16 @@ function Jardin({ e }: { e: Elemento }) {
     const r = 0.55 + semilla(e.id, i + 50) * 0.35;
     if (arboles.every((a) => Math.hypot(a.x - x, a.y - y) > a.r + r + 0.3)) arboles.push({ x, y, r });
   }
+  return arboles;
+}
+
+function Jardin({ e }: { e: Elemento }) {
+  const w = ancho(e);
+  const h = largo(e);
+  const arboles = arbolesDe(e);
   return (
     <g className="pnl-m-jardin">
-      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={0.2} className="pnl-m-pasto" />
-      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={0.2} fill="url(#pnlm-pasto)" />
+      <RellenoPiso piso={pisoDeZona(e)} x={-w / 2} y={-h / 2} w={w} h={h} rx={0.2} />
       {arboles.map(({ x, y, r }, i) => {
         return (
           <g key={i} transform={`translate(${x} ${y})`} className="pnl-m-arbol">
@@ -483,8 +490,7 @@ function Galeria({ e }: { e: Elemento }) {
   const vigas = Math.max(2, Math.floor(L / 0.8));
   return (
     <g className="pnl-m-galeria">
-      <rect x={-w / 2} y={-h / 2} width={w} height={h} className="pnl-m-laja" />
-      <rect x={-w / 2} y={-h / 2} width={w} height={h} fill="url(#pnlm-lajas)" />
+      <RellenoPiso piso={pisoDeZona(e)} x={-w / 2} y={-h / 2} w={w} h={h} />
       {Array.from({ length: vigas + 1 }, (_, i) => {
         const t = -L / 2 + (L / vigas) * i;
         return largoEnX ? <line key={i} x1={t} x2={t} y1={-h / 2} y2={h / 2} className="pnl-m-viga" /> : <line key={i} y1={t} y2={t} x1={-w / 2} x2={w / 2} className="pnl-m-viga" />;

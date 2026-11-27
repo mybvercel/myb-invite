@@ -711,7 +711,7 @@ body:has(.pnl--base-noche) { background: #111413; }
 .pnl-salon__dos { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
 .pnl-salon__lienzo { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
 .pnl-salon__barra { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; }
-.pnl-salon__barra-der { display: flex; align-items: center; gap: 1rem; }
+.pnl-salon__barra-der { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; min-width: 0; }
 .pnl-salon__marco { overflow: auto; border-radius: var(--radio); max-height: 76svh; }
 .pnl-atajos { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 0 1.75rem; padding: 0.75rem 1rem; border-radius: var(--radio); background: var(--marca-suave); font-size: 0.85rem; }
 .pnl-atajos div { display: flex; justify-content: space-between; gap: 1rem; padding: 0.35rem 0; border-bottom: 1px solid var(--linea); }
@@ -1032,3 +1032,23 @@ body:has(.pnl--base-noche) { background: #111413; }
 @media (prefers-reduced-motion: reduce) {
   .pnl .pnl-salon__plegar, .pnl-salon__plegar .pnl-ico { transition: none; }
 }
+
+/* ── Salón: medidas, bloqueo y piso ───────────────────────────── */
+.pnl .pnl-interruptor-chico { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.125rem; padding: 0 0.7rem; border-radius: var(--radio); border: 1px solid var(--linea); background: var(--superficie); font-size: 0.875rem; font-weight: 500; color: var(--tinta-2); transition: border-color 150ms ease, color 150ms ease; }
+.pnl .pnl-interruptor-chico:hover { color: var(--tinta); border-color: var(--linea-2); }
+.pnl-interruptor-chico__marca { position: relative; width: 1.6rem; height: 0.95rem; border-radius: 1rem; background: var(--linea-2); transition: background-color 150ms ease; }
+.pnl-interruptor-chico__marca::after { content: ""; position: absolute; top: 2px; left: 2px; width: calc(0.95rem - 4px); height: calc(0.95rem - 4px); border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform 150ms ease; }
+.pnl-interruptor-chico[aria-pressed="true"] { color: var(--tinta); }
+.pnl-interruptor-chico[aria-pressed="true"] .pnl-interruptor-chico__marca { background: var(--marca); }
+.pnl-interruptor-chico[aria-pressed="true"] .pnl-interruptor-chico__marca::after { transform: translateX(0.65rem); }
+
+.pnl .pnl-bloqueo { display: flex; align-items: flex-start; gap: 0.65rem; width: 100%; margin: 0.25rem 0 0.75rem; padding: 0.65rem 0.75rem; border-radius: var(--radio); border: 1px solid var(--linea); background: var(--superficie); text-align: left; transition: border-color 150ms ease, background-color 150ms ease; }
+.pnl .pnl-bloqueo:hover { border-color: var(--linea-2); }
+.pnl-bloqueo > span { display: grid; gap: 0.1rem; font-size: 0.875rem; line-height: 1.35; }
+.pnl-bloqueo b { font-weight: 600; color: var(--tinta); }
+.pnl-bloqueo .pnl-tenue { font-size: 0.8125rem; }
+.pnl-bloqueo .pnl-ico { flex: none; width: 1.15rem; height: 1.15rem; margin-top: 0.05rem; fill: none; stroke: var(--tinta-2); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.pnl .pnl-bloqueo.es-bloqueado { border-color: var(--marca-media); background: var(--marca-suave); }
+.pnl-bloqueo.es-bloqueado .pnl-ico { stroke: var(--marca); }
+.pnl .pnl-salon__medidas .pnl-salon__piso { width: 11rem; }
+.pnl .pnl-btn:disabled { opacity: 0.45; cursor: not-allowed; }

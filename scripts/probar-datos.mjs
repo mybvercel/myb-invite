@@ -254,5 +254,21 @@ igual("rubros pedidos sin nadie", rubrosSinCubrir(sc), ["luces"]);
 sc.equipo[0].estado = "descartado";
 igual("un descartado no cubre", rubrosSinCubrir(sc), ["fotografia", "luces"]);
 
+// Pisos y bloqueo: se guardan sólo si son válidos.
+{
+  const base = docVacio();
+  const z = { id: "z1", tipo: "zona", clase: "exterior", nombre: "Patio", x: 5, y: 5, ancho: 6, largo: 6, giro: 0 };
+  const m = { id: "m1", tipo: "mesa", clase: "redonda", nombre: "Mesa 1", x: 3, y: 3, ancho: 1.5, largo: 1.5, giro: 0, capacidad: 10 };
+  const sp = sanearDoc({ ...base, salon: { ...base.salon, piso: "madera", elementos: [{ ...z, piso: "deck", bloqueado: true }, { ...m, piso: "pasto", bloqueado: "si" }] } }, docVacio());
+  igual("piso del salón válido queda", sp.salon.piso, "madera");
+  igual("piso de zona válido queda", sp.salon.elementos[0].piso, "deck");
+  igual("bloqueado true queda", sp.salon.elementos[0].bloqueado, true);
+  igual("una mesa no lleva piso", sp.salon.elementos[1].piso, undefined);
+  igual("bloqueado que no es true se descarta", sp.salon.elementos[1].bloqueado, undefined);
+  const malo = sanearDoc({ ...base, salon: { ...base.salon, piso: "lava", elementos: [{ ...z, piso: "lava" }] } }, docVacio());
+  igual("piso inventado del salón se descarta", malo.salon.piso, undefined);
+  igual("piso inventado de zona se descarta", malo.salon.elementos[0].piso, undefined);
+}
+
 console.log(fallas ? `\n${fallas} fallas` : "\nTodo bien");
 process.exit(fallas ? 1 : 0);

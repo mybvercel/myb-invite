@@ -4,6 +4,7 @@ import {
   docVacio,
   ETAPAS,
   MONEDAS,
+  PISOS,
   RUBROS,
   type Ajustes,
   type Clase,
@@ -18,6 +19,7 @@ import {
   type Moneda,
   type Momento,
   type Pago,
+  type Piso,
   type Plantilla,
   type Responsable,
   type Rubro,
@@ -776,6 +778,7 @@ const num = (v: unknown, min: number, max: number, def: number) => {
 const color = (v: unknown, def: string) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : def);
 
 const TIPOS: Tipo[] = ["mesa", "estructura", "zona"];
+const esPiso = (v: unknown): v is Piso => PISOS.some((p) => p.id === v);
 
 export function sanearDoc(bruto: unknown, previo: DocPanel): DocPanel | null {
   if (typeof bruto !== "object" || bruto === null) return null;
@@ -784,6 +787,7 @@ export function sanearDoc(bruto: unknown, previo: DocPanel): DocPanel | null {
   const t = (d.tema ?? {}) as Record<string, unknown>;
 
   const salon: Salon = {
+    ...(esPiso(s.piso) ? { piso: s.piso } : {}),
     ancho: num(s.ancho, 4, 200, 24),
     largo: num(s.largo, 4, 200, 16),
     elementos: (Array.isArray(s.elementos) ? s.elementos : []).slice(0, 400).flatMap((x): Elemento[] => {
@@ -810,6 +814,8 @@ export function sanearDoc(bruto: unknown, previo: DocPanel): DocPanel | null {
                 principal: e.principal === true,
               }
             : {}),
+          ...(e.bloqueado === true ? { bloqueado: true } : {}),
+          ...(tipo === "zona" && esPiso(e.piso) ? { piso: e.piso } : {}),
         },
       ];
     }),

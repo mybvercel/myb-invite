@@ -145,13 +145,41 @@ export type Elemento = {
   etiquetas?: string[];
   /** Sólo mesas: la de los novios. Va primera y se marca distinto. */
   principal?: boolean;
+  /** No se mueve al arrastrar ni con las flechas hasta que se desbloquee. */
+  bloqueado?: boolean;
+  /** Sólo zonas: de qué es el piso. Si falta, el de siempre de esa zona. */
+  piso?: Piso;
 };
+
+/* ── Pisos ─────────────────────────────────────────────────────
+   El del salón y el de cada zona (jardín, galería). Se dibujan en el plano y
+   en la vista 3D con el mismo patrón. */
+
+export type Piso = "porcelanato" | "madera" | "marmol" | "cemento" | "damero" | "pasto" | "deck" | "laja" | "adoquin" | "grava";
+
+export const PISOS: { id: Piso; nombre: string; afuera: boolean }[] = [
+  { id: "porcelanato", nombre: "Porcelanato", afuera: false },
+  { id: "madera", nombre: "Parquet de madera", afuera: false },
+  { id: "marmol", nombre: "Mármol", afuera: false },
+  { id: "cemento", nombre: "Cemento alisado", afuera: false },
+  { id: "damero", nombre: "Calcáreo damero", afuera: false },
+  { id: "pasto", nombre: "Pasto", afuera: true },
+  { id: "deck", nombre: "Deck de madera", afuera: true },
+  { id: "laja", nombre: "Laja de piedra", afuera: true },
+  { id: "adoquin", nombre: "Adoquín", afuera: true },
+  { id: "grava", nombre: "Piedra partida", afuera: true },
+];
+
+/** El piso que tiene una zona cuando nadie lo eligió. */
+export const pisoDeZona = (e: { clase: Clase; piso?: Piso }): Piso => e.piso ?? (e.clase === "galeria" ? "laja" : "pasto");
 
 export type Salon = {
   /** Metros. El plano completo del lugar, interior y exterior. */
   ancho: number;
   largo: number;
   elementos: Elemento[];
+  /** El piso del salón. Si falta, porcelanato. */
+  piso?: Piso;
 };
 
 /* ── Estilo del panel ──────────────────────────────────────── */

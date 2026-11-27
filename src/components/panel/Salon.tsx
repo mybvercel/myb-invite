@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import {
   area,
@@ -18,7 +19,7 @@ import {
   ubicarLibre,
 } from "@/panel/logica";
 import { buscarSalon, medidaSalon, sugerirSalon } from "@/panel/buscar";
-import type { Clase, DocPanel, Elemento, Salon as TSalon } from "@/panel/tipos";
+import { PISOS, pisoDeZona, type Clase, type DocPanel, type Elemento, type Piso, type Salon as TSalon } from "@/panel/tipos";
 import { Icono } from "./iconos";
 import { Asistente } from "./Asistente";
 import type { Cambiar } from "./Panel";
@@ -58,6 +59,18 @@ function clonar(els: Elemento[], salon: TSalon, dx: number, dy: number) {
   return nuevos;
 }
 
+/**
+ * La vista 3D pesa (three.js): se baja sólo cuando alguien la pide, así el
+ * plano 2D abre rápido. Mientras llega, un aviso en su lugar.
+ */
+const Plano3D = dynamic(() => import("./Plano3D").then((m) => m.Plano3D), {
+  ssr: false,
+  loading: () => <div className="pnl-3d pnl-3d--cargando" role="status">Armando la vista 3D…</div>,
+});
+
+/** Para que el clic en 3D sea instantáneo: se empieza a bajar al pasar por encima del botón. */
+const precargar3D = () => void import("./Plano3D");
+
 const ATAJOS: [string, string][] = [
   ["Arrastrar", "Mover (si hay varios elegidos, se mueven juntos)"],
   ["Shift / Ctrl + clic", "Sumar o sacar de la selección"],
@@ -69,6 +82,8 @@ const ATAJOS: [string, string][] = [
   ["Ctrl + Shift + Z o Ctrl + Y", "Rehacer"],
   ["Flechas", "Mover 25 cm (con Shift, 1 m)"],
   ["R", "Girar"],
+  ["B", "Bloquear o desbloquear (no se mueve)"],
+  ["M", "Mostrar u ocultar las medidas"],
   ["Supr", "Borrar"],
   ["Esc", "Soltar la selección"],
 ];
@@ -82,17 +97,32 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
   const [verAtajos, setVerAtajos] = useState(false);
   /** El panel de piezas se puede plegar; se recuerda en este navegador. */
   const [paletaAbierta, setPaletaAbierta] = useState(true);
+  /** Medidas escritas sobre cada pieza; se recuerda en este navegador. */
+  const [conMedidas, setConMedidas] = useState(false);
+  /** Siempre arranca en 2D: el 3D se carga sólo si lo piden. */
+  const [vista, setVista] = useState<"2d" | "3d">("2d");
 
   useEffect(() => {
     const cuadro = requestAnimationFrame(() => {
       try {
         setPaletaAbierta(localStorage.getItem("pnl-paleta") !== "0");
+        setConMedidas(localStorage.getItem("pnl-medidas") === "1");
       } catch {
         /* Sin almacenamiento, arranca abierto. */
       }
     });
     return () => cancelAnimationFrame(cuadro);
   }, []);
+
+  const alternarMedidas = () => {
+    const n = !conMedidas;
+    setConMedidas(n);
+    try {
+      localStorage.setItem("pnl-medidas", n ? "1" : "0");
+    } catch {
+      /* Queda como está sólo en esta visita. */
+    }
+  };
 
   const alternarPaleta = () => {
     const n = !paletaAbierta;
@@ -106,6 +136,8 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
   const { salon } = doc;
   const m = metricas(doc);
   const elegidos = salon.elementos.filter((e) => sel.has(e.id));
+  /** Los elegidos que se pueden mover: los bloqueados no. */
+  const sueltos = elegidos.filter((e) => !e.bloqueado);
   const elegido = elegidos.length === 1 ? elegidos[0] : null;
 
   const faltanLugares = Math.max(0, m.esperados - m.lugares);
@@ -114,6 +146,7 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
   const [consulta, setConsulta] = useState("");
   const [ultimaPuesta, setUltimaPuesta] = useState("");
   const hallados = useMemo(() => buscarSalon(consulta), [consulta]);
+  const ocup = useMemo(() => ocupacion(doc.invitados), [doc.invitados]);
   const buscando = consulta.trim() !== "";
   const sugerencia = buscando && hallados.length === 0 ? sugerirSalon(consulta) : null;
 
@@ -155,7 +188,10 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
     setUltimaPuesta(CATALOGO[clase].nombre);
   };
 
-  const quitar = (ids: Set<string>) => {
+  const quitar = (pedidos: Set<string>) => {
+    // Lo bloqueado no se borra sin querer: hay que desbloquearlo antes.
+    const ids = new Set([...pedidos].filter((id) => !salon.elementos.find((e) => e.id === id)?.bloqueado));
+    if (ids.size < pedidos.size) avisar(ids.size ? "Las piezas bloqueadas quedaron: desbloquealas para quitarlas" : "Está bloqueada: desbloqueala para quitarla");
     if (!ids.size) return;
     cambiar((d) => ({
       ...d,
@@ -182,14 +218,26 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
 
   const duplicar = () => elegidos.length && sumar(clonar(elegidos, salon, 1, 1));
 
-  const girar = () => ponerElementos(elegidos.map((e) => encerrar({ ...e, giro: e.giro ? 0 : 90 }, salon)));
+  const girar = () => {
+    if (!sueltos.length) return avisar("Está bloqueada: desbloqueala para girarla");
+    ponerElementos(sueltos.map((e) => encerrar({ ...e, giro: e.giro ? 0 : 90 }, salon)));
+  };
+
+  /** Bloquea los elegidos; si ya estaban todos bloqueados, los desbloquea. */
+  const alternarBloqueo = () => {
+    if (!elegidos.length) return;
+    const bloquear = elegidos.some((e) => !e.bloqueado);
+    ponerElementos(elegidos.map((e) => ({ ...e, bloqueado: bloquear || undefined })));
+    avisar(bloquear ? (elegidos.length > 1 ? "Bloqueadas: no se mueven" : "Bloqueada: no se mueve") : elegidos.length > 1 ? "Desbloqueadas" : "Desbloqueada");
+  };
 
   /** Alinear en fila, en columna, o repartir parejo entre los extremos. */
   const acomodar = (modo: "fila" | "columna" | "repartir") => {
-    if (elegidos.length < 2) return;
+    // Las bloqueadas no se mueven, pero sirven de referencia.
+    if (elegidos.length < 2 || !sueltos.length) return;
     const prom = (f: (e: Elemento) => number) => elegidos.reduce((t, e) => t + f(e), 0) / elegidos.length;
-    if (modo === "fila") return ponerElementos(elegidos.map((e) => encerrar({ ...e, y: prom((x) => x.y) }, salon)));
-    if (modo === "columna") return ponerElementos(elegidos.map((e) => encerrar({ ...e, x: prom((x) => x.x) }, salon)));
+    if (modo === "fila") return ponerElementos(sueltos.map((e) => encerrar({ ...e, y: prom((x) => x.y) }, salon)));
+    if (modo === "columna") return ponerElementos(sueltos.map((e) => encerrar({ ...e, x: prom((x) => x.x) }, salon)));
     const xs = elegidos.map((e) => e.x);
     const ys = elegidos.map((e) => e.y);
     const horizontal = Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys);
@@ -197,6 +245,7 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
     const a = horizontal ? orden[0].x : orden[0].y;
     const b = horizontal ? orden.at(-1)!.x : orden.at(-1)!.y;
     ponerElementos(orden.map((e, i) => {
+      if (e.bloqueado) return e;
       const v = a + ((b - a) * i) / (orden.length - 1);
       return encerrar(horizontal ? { ...e, x: v } : { ...e, y: v }, salon);
     }));
@@ -236,15 +285,20 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
         duplicar();
       } else if (!ctrl && ev.key === "?") {
         setVerAtajos((v) => !v);
+      } else if (!ctrl && k === "m") {
+        alternarMedidas();
       } else if (!elegidos.length || ctrl) {
         return;
       } else if (ev.key.startsWith("Arrow")) {
         ev.preventDefault();
         const p = ev.shiftKey ? 1 : 0.25;
         const [dx, dy] = { ArrowLeft: [-p, 0], ArrowRight: [p, 0], ArrowUp: [0, -p], ArrowDown: [0, p] }[ev.key] ?? [0, 0];
-        ponerElementos(elegidos.map((e) => encerrar({ ...e, x: e.x + dx, y: e.y + dy }, salon)), "flechas");
+        if (!sueltos.length) avisar("Está bloqueada: desbloqueala para moverla");
+        else ponerElementos(sueltos.map((e) => encerrar({ ...e, x: e.x + dx, y: e.y + dy }, salon)), "flechas");
       } else if (k === "r") {
         girar();
+      } else if (k === "b") {
+        alternarBloqueo();
       } else if (ev.key === "Delete" || ev.key === "Backspace") {
         ev.preventDefault();
         quitar(new Set(sel));
@@ -274,6 +328,12 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
         <label className="pnl-campo pnl-alta__corto">
           <span>Largo (m)</span>
           <input type="number" min={4} max={200} step={0.5} value={salon.largo} onChange={(e) => ponerSalon({ largo: Math.min(200, Math.max(4, leer(e.target.value) || 4)) })} />
+        </label>
+        <label className="pnl-campo pnl-salon__piso">
+          <span>Piso del salón</span>
+          <select className="pnl-select" value={salon.piso ?? "porcelanato"} onChange={(e) => ponerSalon({ piso: e.target.value as Piso })}>
+            <ElegirPiso />
+          </select>
         </label>
         <div className="pnl-cifras pnl-cifras--chicas">
           <Cifra valor={m2(m.areaTotal)} etiqueta="m² totales" fuerte />
@@ -394,16 +454,30 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
         <div className="pnl-salon__lienzo">
           <div className="pnl-salon__barra">
             <span className="pnl-nota" role="status">
-              {estado || (elegidos.length > 1 ? `${elegidos.length} elegidos: arrastrá uno y se mueven todos` : "Arrastrá para mover · Shift+clic o recuadro para elegir varios")}
+              {vista === "3d"
+                ? "Arrastrá para girar la cámara · la rueda o dos dedos para acercar"
+                : estado || (elegidos.length > 1 ? `${elegidos.length} elegidos: arrastrá uno y se mueven todos` : "Arrastrá para mover · Shift+clic o recuadro para elegir varios")}
             </span>
             <div className="pnl-salon__barra-der">
-              <button className="pnl-enlace" onClick={() => setVerAtajos((v) => !v)} aria-expanded={verAtajos}>Atajos</button>
-              <div className="pnl-filtros" role="group" aria-label="Zoom">
-                {[1, 1.5, 2].map((z) => (
-                  <button key={z} className="pnl-filtro" aria-pressed={zoom === z} onClick={() => setZoom(z)}>
-                    {String(z).replace(".", ",")}×
+              {vista === "2d" && (
+                <>
+                  <button className="pnl-enlace" onClick={() => setVerAtajos((v) => !v)} aria-expanded={verAtajos}>Atajos</button>
+                  <button className="pnl-interruptor-chico" onClick={alternarMedidas} aria-pressed={conMedidas} title="Mostrar u ocultar las medidas (M)">
+                    <span aria-hidden className="pnl-interruptor-chico__marca" />
+                    Medidas
                   </button>
-                ))}
+                  <div className="pnl-filtros" role="group" aria-label="Zoom">
+                    {[1, 1.5, 2].map((z) => (
+                      <button key={z} className="pnl-filtro" aria-pressed={zoom === z} onClick={() => setZoom(z)}>
+                        {String(z).replace(".", ",")}×
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              <div className="pnl-filtros" role="group" aria-label="Vista del plano">
+                <button className="pnl-filtro" aria-pressed={vista === "2d"} onClick={() => setVista("2d")}>2D</button>
+                <button className="pnl-filtro" aria-pressed={vista === "3d"} onClick={() => setVista("3d")} onPointerEnter={precargar3D} onFocus={precargar3D}>3D</button>
               </div>
             </div>
           </div>
@@ -417,9 +491,13 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
               ))}
             </dl>
           )}
+          {vista === "3d" ? (
+            <Plano3D salon={salon} ocupacion={ocup} />
+          ) : (
           <div className="pnl-salon__marco">
             <div style={{ width: `${zoom * 100}%` }}>
               <Plano
+                medidas={conMedidas}
                 salon={salon}
                 ocupacion={ocupacion(doc.invitados)}
                 seleccion={sel}
@@ -437,6 +515,7 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
               />
             </div>
           </div>
+          )}
           {salon.elementos.length === 0 && (
             <p className="pnl-nota pnl-nota--centro">
               Contale al asistente cómo es el salón, o empezá por las medidas, después lo que no se mueve (pista, barra, escenario, baños) y al final las mesas.
@@ -458,11 +537,12 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
               <button className="pnl-btn" onClick={() => acomodar("columna")}>Alinear en columna</button>
               <button className="pnl-btn" onClick={() => acomodar("repartir")}>Repartir parejo</button>
             </div>
+            <BotonBloqueo bloqueado={elegidos.every((e) => e.bloqueado)} varios onClick={alternarBloqueo} />
             <div className="pnl-ficha__botones">
-              <button className="pnl-btn" onClick={girar}>Girar</button>
+              <button className="pnl-btn" onClick={girar} disabled={!sueltos.length}>Girar</button>
               <button className="pnl-btn" onClick={() => copiar()}>Copiar</button>
               <button className="pnl-btn" onClick={duplicar}>Duplicar</button>
-              <button className="pnl-btn pnl-btn--peligro" onClick={() => quitar(new Set(sel))}>Quitar</button>
+              <button className="pnl-btn pnl-btn--peligro" onClick={() => quitar(new Set(sel))} disabled={!sueltos.length}>Quitar</button>
             </div>
           </aside>
         )}
@@ -537,14 +617,23 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
                 })()}
               </>
             )}
+            {elegido.tipo === "zona" && (
+              <label className="pnl-campo">
+                <span>Piso</span>
+                <select className="pnl-select" value={pisoDeZona(elegido)} onChange={(e) => editar({ piso: e.target.value as Piso }, "piso")}>
+                  <ElegirPiso afuera />
+                </select>
+              </label>
+            )}
             <p className="pnl-nota">
               {dec(area(elegido))} m² {elegido.tipo === "mesa" && `· ${ocupacion(doc.invitados).get(elegido.id) ?? 0} sentados`}
             </p>
+            <BotonBloqueo bloqueado={!!elegido.bloqueado} onClick={alternarBloqueo} />
             <div className="pnl-ficha__botones">
-              {elegido.clase !== "redonda" && <button className="pnl-btn" onClick={girar}>Girar</button>}
+              {elegido.clase !== "redonda" && <button className="pnl-btn" onClick={girar} disabled={!!elegido.bloqueado}>Girar</button>}
               <button className="pnl-btn" onClick={() => copiar()}>Copiar</button>
               <button className="pnl-btn" onClick={duplicar}>Duplicar</button>
-              <button className="pnl-btn pnl-btn--peligro" onClick={() => quitar(new Set([elegido.id]))}>Quitar</button>
+              <button className="pnl-btn pnl-btn--peligro" onClick={() => quitar(new Set([elegido.id]))} disabled={!!elegido.bloqueado}>Quitar</button>
             </div>
           </aside>
         )}
@@ -565,5 +654,36 @@ function Grupo({ titulo, clases, onAgregar }: { titulo: string; clases: Clase[];
         ))}
       </div>
     </div>
+  );
+}
+
+/** Las opciones de piso, con las de afuera primero si es una zona. */
+function ElegirPiso({ afuera = false }: { afuera?: boolean }) {
+  const adentro = PISOS.filter((p) => !p.afuera);
+  const exterior = PISOS.filter((p) => p.afuera);
+  const grupos: [string, typeof PISOS][] = afuera ? [["Exterior", exterior], ["Interior", adentro]] : [["Interior", adentro], ["Exterior", exterior]];
+  return (
+    <>
+      {grupos.map(([nombre, lista]) => (
+        <optgroup key={nombre} label={nombre}>
+          {lista.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+        </optgroup>
+      ))}
+    </>
+  );
+}
+
+/** Bloquear para que no se mueva sin querer; tocarlo otra vez lo libera. */
+function BotonBloqueo({ bloqueado, varios = false, onClick }: { bloqueado: boolean; varios?: boolean; onClick: () => void }) {
+  return (
+    <button className={`pnl-bloqueo${bloqueado ? " es-bloqueado" : ""}`} onClick={onClick} aria-pressed={bloqueado} title="Bloquear o desbloquear (B)">
+      <svg viewBox="0 0 20 20" className="pnl-ico" aria-hidden focusable="false">
+        <path d={bloqueado ? "M5 9h10v8H5zM7 9V6.5a3 3 0 0 1 6 0V9" : "M5 9h10v8H5zM7 9V6.5a3 3 0 0 1 5.8-1"} />
+      </svg>
+      <span>
+        <b>{bloqueado ? (varios ? "Bloqueadas" : "Bloqueada") : varios ? "Bloquear los elegidos" : "Bloquear en su lugar"}</b>
+        <span className="pnl-tenue">{bloqueado ? "No se mueven al arrastrar. Tocá para liberar." : "Así no se mueve si la tocás sin querer."}</span>
+      </span>
+    </button>
   );
 }

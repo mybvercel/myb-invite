@@ -150,3 +150,47 @@
 
 /* Recuadro de selección múltiple */
 .pnl-plano__recuadro { fill: var(--marca-suave); stroke: var(--fuerte); stroke-width: 0.04; stroke-dasharray: 0.2 0.12; pointer-events: none; }
+
+/* ── Pisos (ver Pisos.tsx) ─────────────────────────────────────────
+   Tonos naturales apagados, con un toque de la marca para que no se salgan
+   de la paleta. Las juntas van finas: el piso acompaña, no compite. */
+.pnl-piso { --base: var(--piso); --j: var(--junta); --v: var(--veta); }
+.pnl-piso__base { fill: var(--base); }
+.pnl-piso__junta { fill: none; stroke: var(--j); stroke-width: 0.022; }
+.pnl-piso__junta--gruesa { stroke-width: 0.03; }
+.pnl-piso__veta { fill: none; stroke: var(--v); stroke-width: 0.012; stroke-linecap: round; }
+.pnl-piso__grano { fill: var(--j); }
+.pnl-piso__oscuro { fill: var(--j); }
+.pnl-piso--madera { --base: color-mix(in oklab, var(--marca) 8%, #d9c3a5); --j: rgba(110, 78, 46, 0.28); --v: rgba(110, 78, 46, 0.16); }
+.pnl-piso--marmol { --base: color-mix(in oklab, var(--marca) 2%, #f5f4f1); --j: rgba(0, 0, 0, 0.07); --v: rgba(90, 90, 96, 0.18); }
+.pnl-piso--cemento { --base: color-mix(in oklab, var(--marca) 4%, #d9d8d4); --j: rgba(0, 0, 0, 0.1); }
+.pnl-piso--damero { --base: #efede8; --j: color-mix(in oklab, var(--marca) 30%, #6d6c68); }
+.pnl-piso--pasto { --base: var(--pasto); --j: var(--pasto-2); }
+.pnl-piso--deck { --base: color-mix(in oklab, var(--marca) 8%, #c9a985); --j: rgba(90, 60, 32, 0.35); }
+.pnl-piso--laja { --base: var(--laja); --j: rgba(0, 0, 0, 0.09); }
+.pnl-piso--adoquin { --base: color-mix(in oklab, var(--marca) 5%, #cfccc5); --j: rgba(0, 0, 0, 0.14); }
+.pnl-piso--grava { --base: color-mix(in oklab, var(--marca) 4%, #e3ded5); --j: rgba(80, 70, 56, 0.25); }
+.pnl--base-noche .pnl-piso { --base: var(--piso); --j: rgba(255, 255, 255, 0.06); --v: rgba(255, 255, 255, 0.05); }
+.pnl--base-noche .pnl-piso--pasto { --base: #1f2a22; }
+.pnl--base-noche .pnl-piso--damero { --base: #242826; --j: #151816; }
+
+/* Medidas opcionales y piezas bloqueadas. */
+.pnl-plano__medida { fill: var(--tinta-2); font-weight: 500; letter-spacing: 0.02em; pointer-events: none; font-variant-numeric: tabular-nums; }
+.pnl-plano__el.es-bloqueado { cursor: default; }
+.pnl-plano__el.es-bloqueado:active { cursor: default; }
+.pnl-plano__candado { pointer-events: none; }
+.pnl-plano__candado circle { fill: var(--superficie); stroke: var(--linea-2); stroke-width: 0.03; }
+.pnl-plano__candado path { fill: none; stroke: var(--tinta-2); stroke-width: 0.045; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ── Vista 3D ─────────────────────────────────────────────────── */
+.pnl-3d { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 70vh; min-height: 18rem; border-radius: var(--radio); overflow: hidden; background: var(--fondo); border: 1px solid var(--linea); }
+.pnl-3d__lienzo { position: absolute; inset: 0; touch-action: none; cursor: grab; }
+.pnl-3d__lienzo:active { cursor: grabbing; }
+.pnl-3d__lienzo canvas { display: block; width: 100%; height: 100%; }
+.pnl-3d__camaras { position: absolute; left: 0.75rem; bottom: 0.75rem; background: color-mix(in srgb, var(--superficie) 88%, transparent); box-shadow: var(--sombra); backdrop-filter: blur(6px); }
+.pnl-3d--cargando { display: grid; place-items: center; padding: 1rem; text-align: center; font-size: 0.9375rem; color: var(--tinta-2); }
+.pnl-3d--cargando::before { content: ""; width: 1.5rem; height: 1.5rem; margin-bottom: 0.6rem; border-radius: 50%; border: 2px solid var(--linea-2); border-top-color: var(--marca); animation: pnl-gira 0.8s linear infinite; }
+.pnl-3d--cargando { grid-template-rows: auto auto; align-content: center; }
+@keyframes pnl-gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pnl-3d--cargando::before { animation-duration: 2.4s; } }
+@media (max-width: 640px) { .pnl-3d { aspect-ratio: 1 / 1; max-height: 65svh; } }

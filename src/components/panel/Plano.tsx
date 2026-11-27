@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { caja, choques, encerrar, huella, medidas, tocan } from "@/panel/logica";
 import type { Elemento, Salon } from "@/panel/tipos";
 import { DefsMuebles, Mueble } from "./Muebles";
+import { DefsPisos, RellenoPiso } from "./Pisos";
 
 /**
  * El plano del salón en planta: todo en metros, con piso de baldosas de 1 m
@@ -26,6 +27,8 @@ type Props = {
   /** Mover varios a la vez: se arrastra uno y lo siguen los demás elegidos. */
   onMoverVarios?: (els: Elemento[]) => void;
   soloLectura?: boolean;
+  /** Escribir el ancho y el largo de cada pieza. */
+  medidas?: boolean;
 };
 
 /** Lo que entra escrito adentro de una mesa: el número, "Principal" o el apellido. */
@@ -39,7 +42,7 @@ function rotuloMesa(e: Elemento) {
 
 const fmt = (n: number) => n.toFixed(n % 1 ? 2 : 0).replace(".", ",");
 
-export function Plano({ salon, ocupacion, seleccion, onSeleccionar, onSeleccionarVarios, onMover, onMoverVarios, soloLectura }: Props) {
+export function Plano({ salon, ocupacion, seleccion, onSeleccionar, onSeleccionarVarios, onMover, onMoverVarios, soloLectura, medidas: conMedidas }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const arrastre = useRef<{ x: number; y: number; origen: Elemento[] } | null>(null);
   const recuadroInicio = useRef<{ x: number; y: number; sumar: boolean } | null>(null);
@@ -66,10 +69,15 @@ export function Plano({ salon, ocupacion, seleccion, onSeleccionar, onSelecciona
       onSeleccionar?.(e.id, true);
       return;
     }
+    // Bloqueada: se puede elegir (para desbloquearla o editarla), pero no arrastrar.
+    if (e.bloqueado) {
+      if (!elegidos.has(e.id)) onSeleccionar?.(e.id);
+      return;
+    }
     (ev.target as Element).setPointerCapture?.(ev.pointerId);
     const p = punto(ev);
-    // Si ya estaba entre varios elegidos, se arrastra el grupo entero.
-    const grupo = elegidos.has(e.id) && elegidos.size > 1 && onMoverVarios ? salon.elementos.filter((x) => elegidos.has(x.id)) : [e];
+    // Si ya estaba entre varios elegidos, se arrastra el grupo entero, menos las bloqueadas.
+    const grupo = elegidos.has(e.id) && elegidos.size > 1 && onMoverVarios ? salon.elementos.filter((x) => elegidos.has(x.id) && !x.bloqueado) : [e];
     arrastre.current = { x: p.x, y: p.y, origen: grupo.map((x) => ({ ...x })) };
     if (!elegidos.has(e.id) || grupo.length === 1) onSeleccionar?.(e.id);
   };
@@ -141,19 +149,16 @@ export function Plano({ salon, ocupacion, seleccion, onSeleccionar, onSelecciona
       aria-label={`Plano del salón, ${fmt(salon.ancho)} por ${fmt(salon.largo)} metros`}
     >
       <defs>
-        <pattern id="pnl-baldosa" width="1" height="1" patternUnits="userSpaceOnUse">
-          <rect width="1" height="1" className="pnl-plano__baldosa" />
-          <path d="M1 0H0V1" className="pnl-plano__junta" />
-        </pattern>
         <radialGradient id="pnl-luz" cx="0.5" cy="0.45" r="0.7">
           <stop offset="0" stopColor="#fff" stopOpacity="0.28" />
           <stop offset="1" stopColor="#fff" stopOpacity="0" />
         </radialGradient>
         <DefsMuebles />
+        <DefsPisos />
       </defs>
 
       {/* Piso, luz y muros */}
-      <rect x="0" y="0" width={salon.ancho} height={salon.largo} fill="url(#pnl-baldosa)" />
+      <RellenoPiso piso={salon.piso ?? "porcelanato"} x={0} y={0} w={salon.ancho} h={salon.largo} />
       <rect x="0" y="0" width={salon.ancho} height={salon.largo} className="pnl-plano__luz" />
       <rect x={-0.15} y={-0.15} width={salon.ancho + 0.3} height={salon.largo + 0.3} className="pnl-plano__muro" />
       <rect x={0.06} y={0.06} width={Math.max(0, salon.ancho - 0.12)} height={Math.max(0, salon.largo - 0.12)} className="pnl-plano__zocalo" />
@@ -189,6 +194,7 @@ export function Plano({ salon, ocupacion, seleccion, onSeleccionar, onSelecciona
           lleno && "es-lleno",
           e.principal && "es-principal",
           pasado && "es-pasado",
+          e.bloqueado && "es-bloqueado",
         ]
           .filter(Boolean)
           .join(" ");
@@ -214,7 +220,7 @@ export function Plano({ salon, ocupacion, seleccion, onSeleccionar, onSelecciona
             onPointerDown={(ev) => bajar(ev, e)}
             tabIndex={soloLectura ? undefined : 0}
             role={soloLectura ? undefined : "button"}
-            aria-label={soloLectura ? undefined : `${e.nombre}${e.tipo === "mesa" ? `, ${n} de ${e.capacidad}` : ""}`}
+            aria-label={soloLectura ? undefined : `${e.nombre}${e.tipo === "mesa" ? `, ${n} de ${e.capacidad}` : ""}${e.bloqueado ? ", bloqueada" : ""}`}
             onFocus={(ev) => !soloLectura && ev.currentTarget.matches(":focus-visible") && !elegidos.has(e.id) && onSeleccionar?.(e.id)}
           >
             {/* Área para agarrarlo: incluye las sillas. */}
@@ -259,8 +265,22 @@ export function Plano({ salon, ocupacion, seleccion, onSeleccionar, onSelecciona
             )}
             {e.tipo === "zona" && (
               <text className="pnl-plano__nombre pnl-plano__halo" x={-w / 2 + 0.35} y={-h / 2 + 0.55} fontSize={0.36}>
-                {e.nombre} <tspan className="pnl-plano__dato">{fmt(Math.round(e.ancho * e.largo))} m²</tspan>
+                {e.nombre} <tspan className="pnl-plano__dato">{fmt(Math.round(e.ancho * e.largo))} m²{conMedidas && ` · ${fmt(w)} × ${fmt(h)} m`}</tspan>
               </text>
+            )}
+
+            {/* Las medidas van debajo de la pieza, fuera de las sillas. */}
+            {conMedidas && e.tipo !== "zona" && (
+              <text className="pnl-plano__medida pnl-plano__halo" textAnchor="middle" y={hu.y1 - e.y + 0.32} fontSize={0.24}>
+                {redonda ? `Ø ${fmt(e.ancho)} m` : `${fmt(w)} × ${fmt(h)} m`}
+              </text>
+            )}
+
+            {e.bloqueado && !soloLectura && (
+              <g className="pnl-plano__candado" transform={`translate(${hu.x1 - e.x - 0.1} ${hu.y0 - e.y + 0.1})`} aria-hidden>
+                <circle r={0.24} />
+                <path d="M-0.09 -0.01h0.18v0.14h-0.18zM-0.055 -0.01v-0.05a0.055 0.055 0 0 1 0.11 0v0.05" />
+              </g>
             )}
           </g>
         );
