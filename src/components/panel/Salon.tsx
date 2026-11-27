@@ -80,6 +80,29 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
   const [aviso, setAviso] = useState("");
   const [estado, setEstado] = useState("");
   const [verAtajos, setVerAtajos] = useState(false);
+  /** El panel de piezas se puede plegar; se recuerda en este navegador. */
+  const [paletaAbierta, setPaletaAbierta] = useState(true);
+
+  useEffect(() => {
+    const cuadro = requestAnimationFrame(() => {
+      try {
+        setPaletaAbierta(localStorage.getItem("pnl-paleta") !== "0");
+      } catch {
+        /* Sin almacenamiento, arranca abierto. */
+      }
+    });
+    return () => cancelAnimationFrame(cuadro);
+  }, []);
+
+  const alternarPaleta = () => {
+    const n = !paletaAbierta;
+    setPaletaAbierta(n);
+    try {
+      localStorage.setItem("pnl-paleta", n ? "1" : "0");
+    } catch {
+      /* Queda como está sólo en esta visita. */
+    }
+  };
   const { salon } = doc;
   const m = metricas(doc);
   const elegidos = salon.elementos.filter((e) => sel.has(e.id));
@@ -262,8 +285,22 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
         </div>
       </div>
 
-      <div className="pnl-salon">
-        <aside className="pnl-salon__paleta" aria-label="Agregar al plano">
+      <div className="pnl-salon" data-paleta={paletaAbierta ? undefined : "cerrada"}>
+        <aside className={`pnl-salon__paleta${paletaAbierta ? "" : " pnl-salon__paleta--plegada"}`} aria-label="Agregar al plano">
+          <div className="pnl-salon__paleta-cabeza">
+            <p className="pnl-salon__paleta-titulo">Piezas</p>
+            <button
+              className="pnl-salon__plegar"
+              onClick={alternarPaleta}
+              aria-expanded={paletaAbierta}
+              aria-controls="pnl-paleta-cuerpo"
+              aria-label={paletaAbierta ? "Ocultar el panel de piezas" : "Mostrar el panel de piezas"}
+              title={paletaAbierta ? "Ocultar el panel de piezas" : "Mostrar el panel de piezas"}
+            >
+              <Icono n="flecha" />
+            </button>
+          </div>
+          <div id="pnl-paleta-cuerpo" className="pnl-salon__paleta-cuerpo">
           <div className="pnl-salon__buscar" role="search">
             <label className="pnl-salon__buscar-campo">
               <span className="pnl-oculto">Buscar una pieza para el plano</span>
@@ -350,6 +387,7 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
               <button className="pnl-btn pnl-btn--lleno" onClick={distribuir}>Ubicar</button>
             </div>
             {aviso && <p className="pnl-nota" role="status">{aviso}</p>}
+          </div>
           </div>
         </aside>
 
