@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   area,
   CATALOGO,
@@ -17,7 +17,9 @@ import {
   siguienteNumero,
   ubicarLibre,
 } from "@/panel/logica";
+import { buscarSalon, medidaSalon, sugerirSalon } from "@/panel/buscar";
 import type { Clase, DocPanel, Elemento, Salon as TSalon } from "@/panel/tipos";
+import { Icono } from "./iconos";
 import { Asistente } from "./Asistente";
 import type { Cambiar } from "./Panel";
 import { Cifra, EditorEtiquetas } from "./piezas";
@@ -86,6 +88,11 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
   const faltanLugares = Math.max(0, m.esperados - m.lugares);
   const [cuantas, setCuantas] = useState(Math.max(1, Math.ceil(faltanLugares / 10)) || 1);
   const [forma, setForma] = useState<Clase>("redonda");
+  const [consulta, setConsulta] = useState("");
+  const [ultimaPuesta, setUltimaPuesta] = useState("");
+  const hallados = useMemo(() => buscarSalon(consulta), [consulta]);
+  const buscando = consulta.trim() !== "";
+  const sugerencia = buscando && hallados.length === 0 ? sugerirSalon(consulta) : null;
 
   const elegir = (ids: string[]) => setSel(new Set(ids));
   const avisar = (t: string) => {
@@ -118,6 +125,12 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
   };
 
   const agregar = (clase: Clase) => sumar([nuevoElemento(clase, salon)]);
+
+  /** Pone la pieza del buscador en el plano y deja anotado qué se puso. */
+  const ponerHallado = (clase: Clase) => {
+    agregar(clase);
+    setUltimaPuesta(CATALOGO[clase].nombre);
+  };
 
   const quitar = (ids: Set<string>) => {
     if (!ids.size) return;
@@ -251,9 +264,78 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
 
       <div className="pnl-salon">
         <aside className="pnl-salon__paleta" aria-label="Agregar al plano">
-          <Grupo titulo="Mesas" clases={CLASES_MESA} onAgregar={agregar} />
-          <Grupo titulo="Estructuras" clases={CLASES_ESTRUCTURA} onAgregar={agregar} />
-          <Grupo titulo="Zonas" clases={CLASES_ZONA} onAgregar={agregar} />
+          <div className="pnl-salon__buscar" role="search">
+            <label className="pnl-salon__buscar-campo">
+              <span className="pnl-oculto">Buscar una pieza para el plano</span>
+              <Icono n="buscar" />
+              <input
+                type="search"
+                value={consulta}
+                onChange={(e) => {
+                  setConsulta(e.target.value);
+                  setUltimaPuesta("");
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && hallados[0]) {
+                    e.preventDefault();
+                    ponerHallado(hallados[0].clase);
+                  }
+                  if (e.key === "Escape") setConsulta("");
+                }}
+                placeholder="Mesa, pista, baños, barra…"
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                enterKeyHint="search"
+                aria-describedby="pnl-buscar-estado"
+              />
+            </label>
+            <p id="pnl-buscar-estado" className="pnl-salon__buscar-estado" role="status" aria-live="polite">
+              {ultimaPuesta
+                ? `Agregada: ${ultimaPuesta}. Enter agrega la primera de la lista.`
+                : buscando && hallados.length
+                  ? `${hallados.length} ${hallados.length === 1 ? "pieza" : "piezas"}. Enter agrega la primera.`
+                  : ""}
+            </p>
+          </div>
+
+          {buscando ? (
+            hallados.length ? (
+              <ul className="pnl-salon__hallados" aria-label="Piezas encontradas">
+                {hallados.map(({ clase }) => {
+                  const { med, sillas } = medidaSalon(clase);
+                  return (
+                    <li key={clase}>
+                      <button className="pnl-salon__hallado" onClick={() => ponerHallado(clase)} aria-label={`Agregar ${CATALOGO[clase].nombre}, ${med}`}>
+                        <span className="pnl-salon__hallado-texto">
+                          <span className="pnl-salon__hallado-nombre">{CATALOGO[clase].nombre}</span>
+                          <span className="pnl-salon__hallado-medida pnl-num">
+                            {med}
+                            {sillas !== null && <> · {sillas} sillas</>}
+                          </span>
+                        </span>
+                        <Icono n="sumar" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="pnl-salon__vacio">
+                <p>No encontré «{consulta.trim()}».</p>
+                {sugerencia && (
+                  <button className="pnl-enlace" onClick={() => setConsulta(sugerencia)}>¿Quisiste decir «{sugerencia}»?</button>
+                )}
+                <p className="pnl-nota">Probá con mesa, pista, barra, baños, cocina o entrada.</p>
+              </div>
+            )
+          ) : (
+            <>
+              <Grupo titulo="Mesas" clases={CLASES_MESA} onAgregar={agregar} />
+              <Grupo titulo="Estructuras" clases={CLASES_ESTRUCTURA} onAgregar={agregar} />
+              <Grupo titulo="Zonas" clases={CLASES_ZONA} onAgregar={agregar} />
+            </>
+          )}
 
           <div className="pnl-salon__auto">
             <p className="pnl-rotulo">Ubicar mesas solas</p>

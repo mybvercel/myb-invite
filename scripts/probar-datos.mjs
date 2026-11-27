@@ -13,6 +13,7 @@ const jiti = createJiti(import.meta.url, { alias: { "@": path.join(raiz, "src") 
 const { docVacio } = await jiti.import("../src/panel/tipos.ts");
 const { normalizar, sanearDoc, venceTarea, tareasAtrasadas, progresoChecklist, totalesPresupuesto, proximosPagos, rubrosSinCubrir, formatearMonto, ordenarMomentos, horaSiguiente, miembrosDe, asientos, ocupacion, ocupantes, porSentar, conMiembro, sentar, afinidadesRotas, agenda, urgentes, hoyISO, diasHasta } = await jiti.import("../src/panel/logica.ts");
 const { generarIcs } = await jiti.import("../src/panel/ics.ts");
+const { buscarSalon, sugerirSalon, medidaSalon } = await jiti.import("../src/panel/buscar.ts");
 const { aplicarPlantilla, momentosDe, PLANTILLAS } = await jiti.import("../src/panel/plantillas.ts");
 
 let fallas = 0;
@@ -215,6 +216,35 @@ const pasada = { ...docVacio(), salon: { ancho: 20, largo: 20, elementos: [mesaE
 igual("mesa pasada es urgente", urgentes(pasada, null, "").map((u) => u.detalle), ["Hay que mover a 2"]);
 igual("panel vacío: nada urgente", urgentes(docVacio(), null, "").length, 0);
 igual("días hasta hoy", diasHasta(new Date(...hoyISO().split("-").map((n, i) => Number(n) - (i === 1 ? 1 : 0)))), 0);
+
+// 11. Buscador de la paleta del salón.
+const primera = (q) => buscarSalon(q)[0]?.clase ?? null;
+const clases = (q) => buscarSalon(q).map((r) => r.clase);
+igual("buscador: 'meza' es una mesa (error de tipeo)", ["redonda", "rectangular", "imperial", "dulce"].includes(primera("meza")), true);
+igual("buscador: 'mesa' trae las tres mesas primero", clases("mesa").slice(0, 2), ["redonda", "rectangular"]);
+igual("buscador: 'mezas' (plural con error) también", clases("mezas").includes("redonda"), true);
+igual("buscador: 'mesa dulce' es la mesa dulce", primera("mesa dulce"), "dulce");
+igual("buscador: 'torta' es la mesa dulce", primera("torta"), "dulce");
+igual("buscador: 'pista de baile' es la pista", primera("pista de baile"), "pista");
+igual("buscador: 'pist' (a medio escribir) es la pista", primera("pist"), "pista");
+igual("buscador: 'baños' con acento y sin acento", [primera("baños"), primera("banos"), primera("baño")], ["bano", "bano", "bano"]);
+igual("buscador: 'bnaos' (transpuesta) es el baño", primera("bnaos"), "bano");
+igual("buscador: 'dj' y 'sonido' van a la cabina", [primera("dj"), primera("sonido")], ["dj", "dj"]);
+igual("buscador: 'bar' y 'tragos' van a la barra", [primera("bar"), primera("tragos")], ["barra", "barra"]);
+igual("buscador: palabras de más no molestan", primera("la mesa de los novios"), "imperial");
+igual("buscador: mayúsculas", primera("MESA IMPERIAL"), "imperial");
+igual("buscador: 'tarima' es el escenario", primera("tarima"), "escenario");
+igual("buscador: 'afuera' es el jardín", primera("afuera"), "exterior");
+igual("buscador: 'fotos' es la galería", primera("fotos"), "galeria");
+igual("buscador: 'pasillo' es la alfombra", primera("pasillo"), "alfombra");
+igual("buscador: lo que no existe no trae nada", buscarSalon("silla"), []);
+igual("buscador: texto vacío no trae nada", buscarSalon("   "), []);
+igual("buscador: 'xqzw' no se parece a nada", buscarSalon("xqzw"), []);
+igual("buscador: sugerencia al error de tipeo", sugerirSalon("mesaa"), "mesa");
+igual("buscador: sin sugerencia cuando no se parece", sugerirSalon("zzz"), null);
+igual("medida: mesa redonda de 1,5 m", medidaSalon("redonda").med, "1,5 × 1,5 m");
+igual("medida: la mesa dice cuántas sillas entran", medidaSalon("redonda").sillas > 5, true);
+igual("medida: una pieza no lleva sillas", medidaSalon("pista").sillas, null);
 
 // 7. Rubros sin cubrir.
 const sc = docVacio();
