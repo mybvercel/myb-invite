@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { caja, choques, encerrar, huella, medidas, tocan } from "@/panel/logica";
+import { caminoSvg, contornoSalon, hayTerreno, paredesConPuertas, terrenoDe } from "@/panel/geometria";
+import { area, caja, choques, encerrar, huella, medidas, tocan } from "@/panel/logica";
 import type { Elemento, Salon } from "@/panel/tipos";
 import { DefsMuebles, Mueble } from "./Muebles";
 import { DefsPisos, RellenoPiso } from "./Pisos";
@@ -52,6 +53,9 @@ export function Plano({ salon, ocupacion, seleccion, onSeleccionar, onSelecciona
 
   const enChoque = new Set(choques(salon).flat().map((e) => e.id));
   const M = 1.4; // margen para las cotas
+  const t = terrenoDe(salon);
+  const contorno = caminoSvg(contornoSalon(salon));
+  const conTerreno = hayTerreno(salon);
 
   const punto = (ev: React.PointerEvent) => {
     const s = svg.current!;
@@ -132,7 +136,7 @@ export function Plano({ salon, ocupacion, seleccion, onSeleccionar, onSelecciona
 
   // Primero las zonas, después las estructuras, arriba las mesas.
   const capas = [...salon.elementos].sort((a, b) => {
-    const o = { zona: 0, estructura: 1, mesa: 2 };
+    const o = { zona: 0, estructura: 1, mesa: 2, deco: 3 };
     return o[a.tipo] - o[b.tipo];
   });
 
@@ -140,7 +144,7 @@ export function Plano({ salon, ocupacion, seleccion, onSeleccionar, onSelecciona
     <svg
       ref={svg}
       className={`pnl-plano${soloLectura ? " pnl-plano--lectura" : ""}`}
-      viewBox={`${-M} ${-M} ${salon.ancho + M * 2} ${salon.largo + M * 2}`}
+      viewBox={`${t.x0 - M} ${t.y0 - M} ${t.x1 - t.x0 + M * 2} ${t.y1 - t.y0 + M * 2}`}
       onPointerMove={mover}
       onPointerUp={soltar}
       onPointerCancel={soltar}
@@ -157,22 +161,36 @@ export function Plano({ salon, ocupacion, seleccion, onSeleccionar, onSelecciona
         <DefsPisos />
       </defs>
 
-      {/* Piso, luz y muros */}
-      <RellenoPiso piso={salon.piso ?? "porcelanato"} x={0} y={0} w={salon.ancho} h={salon.largo} />
-      <rect x="0" y="0" width={salon.ancho} height={salon.largo} className="pnl-plano__luz" />
-      <rect x={-0.15} y={-0.15} width={salon.ancho + 0.3} height={salon.largo + 0.3} className="pnl-plano__muro" />
-      <rect x={0.06} y={0.06} width={Math.max(0, salon.ancho - 0.12)} height={Math.max(0, salon.largo - 0.12)} className="pnl-plano__zocalo" />
+      {/* El terreno alrededor: ahí van el jardín, la galería y la pileta. */}
+      {conTerreno && (
+        <>
+          <rect x={t.x0} y={t.y0} width={t.x1 - t.x0} height={t.y1 - t.y0} className="pnl-plano__terreno" />
+          <rect x={t.x0} y={t.y0} width={t.x1 - t.x0} height={t.y1 - t.y0} fill="url(#pnlp-pasto)" className="pnl-plano__terreno-pasto" />
+          <rect x={t.x0} y={t.y0} width={t.x1 - t.x0} height={t.y1 - t.y0} className="pnl-plano__limite" />
+        </>
+      )}
+
+      {/* Piso, luz y muros, con la forma del salón y una abertura en cada entrada */}
+      <clipPath id="pnl-salon-forma">
+        <path d={contorno} />
+      </clipPath>
+      <g clipPath="url(#pnl-salon-forma)">
+        <RellenoPiso piso={salon.piso ?? "porcelanato"} x={0} y={0} w={salon.ancho} h={salon.largo} />
+        <rect x="0" y="0" width={salon.ancho} height={salon.largo} className="pnl-plano__luz" />
+        <path d={contorno} className="pnl-plano__zocalo" />
+      </g>
+      <path d={paredesConPuertas(salon).map((p) => `M${p.a[0]} ${p.a[1]}L${p.b[0]} ${p.b[1]}`).join("")} className="pnl-plano__muro" />
 
       {/* Cotas */}
       <g className="pnl-plano__cota">
-        <line x1="0" y1={-0.75} x2={salon.ancho} y2={-0.75} />
-        <line x1="0" y1={-1} x2="0" y2={-0.5} />
-        <line x1={salon.ancho} y1={-1} x2={salon.ancho} y2={-0.5} />
-        <text x={salon.ancho / 2} y={-0.95} textAnchor="middle">{fmt(salon.ancho)} m</text>
-        <line x1={-0.75} y1="0" x2={-0.75} y2={salon.largo} />
-        <line x1={-1} y1="0" x2={-0.5} y2="0" />
-        <line x1={-1} y1={salon.largo} x2={-0.5} y2={salon.largo} />
-        <text x={-0.95} y={salon.largo / 2} textAnchor="middle" transform={`rotate(-90 ${-0.95} ${salon.largo / 2})`}>
+        <line x1="0" y1={t.y0 - 0.75} x2={salon.ancho} y2={t.y0 - 0.75} />
+        <line x1="0" y1={t.y0 - 1} x2="0" y2={t.y0 - 0.5} />
+        <line x1={salon.ancho} y1={t.y0 - 1} x2={salon.ancho} y2={t.y0 - 0.5} />
+        <text x={salon.ancho / 2} y={t.y0 - 0.95} textAnchor="middle">{fmt(salon.ancho)} m</text>
+        <line x1={t.x0 - 0.75} y1="0" x2={t.x0 - 0.75} y2={salon.largo} />
+        <line x1={t.x0 - 1} y1="0" x2={t.x0 - 0.5} y2="0" />
+        <line x1={t.x0 - 1} y1={salon.largo} x2={t.x0 - 0.5} y2={salon.largo} />
+        <text x={t.x0 - 0.95} y={salon.largo / 2} textAnchor="middle" transform={`rotate(-90 ${t.x0 - 0.95} ${salon.largo / 2})`}>
           {fmt(salon.largo)} m
         </text>
       </g>
@@ -265,12 +283,12 @@ export function Plano({ salon, ocupacion, seleccion, onSeleccionar, onSelecciona
             )}
             {e.tipo === "zona" && (
               <text className="pnl-plano__nombre pnl-plano__halo" x={-w / 2 + 0.35} y={-h / 2 + 0.55} fontSize={0.36}>
-                {e.nombre} <tspan className="pnl-plano__dato">{fmt(Math.round(e.ancho * e.largo))} m²{conMedidas && ` · ${fmt(w)} × ${fmt(h)} m`}</tspan>
+                {e.nombre} <tspan className="pnl-plano__dato">{fmt(Math.round(area(e)))} m²{conMedidas && ` · ${fmt(w)} × ${fmt(h)} m`}</tspan>
               </text>
             )}
 
             {/* Las medidas van debajo de la pieza, fuera de las sillas. */}
-            {conMedidas && e.tipo !== "zona" && (
+            {conMedidas && e.tipo !== "zona" && e.tipo !== "deco" && (
               <text className="pnl-plano__medida pnl-plano__halo" textAnchor="middle" y={hu.y1 - e.y + 0.32} fontSize={0.24}>
                 {redonda ? `Ø ${fmt(e.ancho)} m` : `${fmt(w)} × ${fmt(h)} m`}
               </text>

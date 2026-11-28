@@ -194,3 +194,53 @@
 @keyframes pnl-gira { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .pnl-3d--cargando::before { animation-duration: 2.4s; } }
 @media (max-width: 640px) { .pnl-3d { aspect-ratio: 1 / 1; max-height: 65svh; } }
+
+/* ── Terreno, formas, pileta y decoración ───────────────────── */
+.pnl-plano__terreno { fill: color-mix(in oklab, var(--pasto) 70%, #eeeeea); }
+.pnl-plano__terreno-pasto { opacity: 0.55; pointer-events: none; }
+.pnl-plano__limite { fill: none; stroke: var(--tinta-3); stroke-width: 0.05; stroke-dasharray: 0.5 0.3; pointer-events: none; }
+.pnl--base-noche .pnl-plano__terreno { fill: #18201a; }
+
+.pnl-m-forma__cuerpo { fill: var(--madera); }
+.pnl-m-forma__borde { fill: none; stroke: var(--madera-oscura); stroke-width: 0.05; }
+.pnl-m-forma--escenario .pnl-m-forma__cuerpo { fill: var(--madera-oscura); }
+.pnl-m-forma--barra .pnl-m-forma__cuerpo { fill: color-mix(in oklab, var(--madera-oscura) 70%, var(--madera)); }
+.pnl-m-forma--dulce .pnl-m-forma__cuerpo { fill: var(--mantel); }
+.pnl-m-forma--dulce .pnl-m-forma__borde { stroke: var(--mantel-borde); }
+.pnl-m-pista--led .pnl-piso--damero { --base: color-mix(in oklab, var(--marca) 60%, #222); --j: color-mix(in oklab, var(--marca) 30%, #fff6e0); }
+
+.pnl-m-pileta__borde { fill: color-mix(in oklab, var(--marca) 4%, #efede7); stroke: rgba(0, 0, 0, 0.12); stroke-width: 0.03; }
+.pnl-m-pileta__agua { fill: #a9cfd6; stroke: #7fb0bb; stroke-width: 0.04; }
+.pnl-m-pileta__reflejo { fill: none; stroke: rgba(255, 255, 255, 0.55); stroke-width: 0.05; stroke-dasharray: 0.6 0.4; }
+.pnl--base-noche .pnl-m-pileta__agua { fill: #2b5a63; }
+
+.pnl-m-galeria__techo { fill: color-mix(in oklab, var(--madera-oscura) 55%, transparent); }
+.pnl-m-galeria__lona { fill: rgba(255, 255, 255, 0.7); stroke: rgba(0, 0, 0, 0.15); stroke-width: 0.03; }
+.pnl-m-arbol--olivo .pnl-m-arbol__copa { fill: color-mix(in oklab, var(--copa) 60%, #a7ae9a); }
+
+.pnl-m-luz__cable { fill: none; stroke: rgba(40, 32, 20, 0.45); stroke-width: 0.025; }
+.pnl-m-luz__foco { fill: #f4c86a; stroke: rgba(120, 80, 10, 0.4); stroke-width: 0.015; }
+.pnl-m-luz__halo { fill: #f6d58a; opacity: 0.28; }
+.pnl-m-luz__cuerpo { fill: #3a3631; }
+
+.pnl-m-flores__cantero { fill: color-mix(in oklab, var(--copa) 55%, #6f7c5f); stroke: rgba(30, 50, 20, 0.3); stroke-width: 0.02; }
+.pnl-m-flor { stroke: rgba(0, 0, 0, 0.12); stroke-width: 0.012; }
+.pnl-m-planta__maceta { fill: #b98b6a; stroke: rgba(0, 0, 0, 0.2); stroke-width: 0.02; }
+.pnl-m-planta--cipres .pnl-m-arbol__copa { fill: color-mix(in oklab, var(--copa) 50%, #3f5a3c); }
+.pnl-m-arco__viga { fill: var(--madera); stroke: var(--madera-oscura); stroke-width: 0.03; }
+.pnl-m-arco__pie { fill: var(--madera-oscura); }
+.pnl-m-arco__flor { fill: #e7b3b8; stroke: rgba(0, 0, 0, 0.12); stroke-width: 0.015; }
+.pnl-m-arco--circular .pnl-m-arco__flor { fill: #f2ede4; }
+.pnl-plano__el--deco .pnl-plano__area { fill: transparent; }
+.pnl-3d__barra { position: absolute; top: 0.75rem; left: 0.75rem; right: 0.75rem; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; pointer-events: none; }
+.pnl-3d__barra > * { pointer-events: auto; }
+.pnl-3d__barra .pnl-filtros, .pnl-3d__barra .pnl-interruptor-chico { background: color-mix(in srgb, var(--superficie) 88%, transparent); box-shadow: var(--sombra); backdrop-filter: blur(6px); }
+.pnl-3d[data-momento="noche"] { background: #0a1120; }
+@media (max-width: 640px) {
+  /* En el celular, una sola fila que se desliza de costado: el 3D queda a la vista. */
+  .pnl-3d { aspect-ratio: 3 / 4; }
+  .pnl-3d__barra { top: 0.5rem; left: 0; right: 0; gap: 0.35rem; flex-wrap: nowrap; overflow-x: auto; padding: 0 0.5rem 0.25rem; scrollbar-width: none; }
+  .pnl-3d__barra::-webkit-scrollbar { display: none; }
+  .pnl-3d__barra > * { flex: none; }
+  .pnl-3d__barra .pnl-filtros button { padding: 0 0.6rem; font-size: 0.8125rem; }
+}

@@ -270,5 +270,42 @@ igual("un descartado no cubre", rubrosSinCubrir(sc), ["fotografia", "luces"]);
   igual("piso inventado de zona se descarta", malo.salon.elementos[0].piso, undefined);
 }
 
+// El terreno: lo de afuera va fuera de las paredes; la entrada abre una puerta.
+{
+  const { agregarPieza, encerrar: enc, ajustarSalon } = await jiti.import("../src/panel/logica.ts");
+  const G = await jiti.import("../src/panel/geometria.ts");
+  const vacio = { ancho: 20, largo: 12, elementos: [], terreno: { arriba: 0, abajo: 0, izquierda: 0, derecha: 0 } };
+  const r = agregarPieza("exterior", vacio);
+  igual("un jardín sin terreno hace crecer el terreno", Object.values(r.salon.terreno).some((n) => n > 0), true);
+  igual("el jardín queda afuera del salón", G.ladoDe(r.nuevo, r.salon), "afuera");
+  const metido = enc({ ...r.nuevo, x: 10, y: 6 }, r.salon);
+  igual("arrastrar el jardín adentro lo deja afuera", G.ladoDe(metido, r.salon), "afuera");
+  const p = agregarPieza("pileta", r.salon);
+  igual("la pileta también va afuera", G.ladoDe(p.nuevo, p.salon), "afuera");
+  const mesa = { id: "m9", tipo: "mesa", clase: "redonda", nombre: "Mesa 9", x: 19.9, y: 6, ancho: 1.5, largo: 1.5, giro: 0, capacidad: 10 };
+  igual("una mesa no queda atravesando la pared", G.ladoDe(enc(mesa, r.salon), r.salon) !== "cruza", true);
+  const puerta = enc({ id: "p1", tipo: "estructura", clase: "entrada", nombre: "Entrada", x: 10, y: 1.5, ancho: 2.5, largo: 0.6, giro: 0 }, vacio);
+  igual("la entrada se pega a la pared de arriba", [puerta.x, puerta.y], [10, 0]);
+  const conPuerta = { ...vacio, elementos: [puerta] };
+  igual("la pared de arriba se parte en dos por la puerta", G.paredesConPuertas(conPuerta).length, 5);
+  const ele = { ...vacio, forma: "ele", recorte: { ancho: 8, largo: 5, donde: "ne" } };
+  igual("en L el área descuenta el recorte", G.areaPoligono(G.contornoSalon(ele)), 20 * 12 - 8 * 5);
+  igual("en L el recorte no es salón", G.dentro([18, 2], G.contornoSalon(ele)), false);
+  const u = { ...vacio, forma: "u", recorte: { ancho: 6, largo: 4, donde: "s" } };
+  igual("en U el entrante no es salón", G.dentro([10, 10], G.contornoSalon(u)), false);
+  const ocho = { ...vacio, forma: "ochavado", ochava: 2 };
+  igual("ochavado: la esquina cortada no es salón", G.dentro([0.5, 0.5], G.contornoSalon(ocho)), false);
+  // Un doc de antes, con el jardín dibujado en el medio del salón.
+  const viejo = sanearDoc({ ...docVacio(), salon: { ancho: 30, largo: 20, elementos: [{ id: "j1", tipo: "zona", clase: "exterior", nombre: "Jardín", x: 15, y: 10, ancho: 10, largo: 8, giro: 0 }] } }, docVacio());
+  igual("doc viejo: el jardín sale al terreno", G.ladoDe(viejo.salon.elementos[0], viejo.salon), "afuera");
+  const nuevos = sanearDoc({ ...docVacio(), salon: { ancho: 20, largo: 12, forma: "ele", techo: "carpa", luces: "lava", elementos: [{ id: "f1", tipo: "deco", clase: "flores", nombre: "Flores", x: 3, y: 3, ancho: 1, largo: 1, giro: 0, variante: "lavanda", forma: "anillo" }] } }, docVacio());
+  igual("forma y techo válidos quedan", [nuevos.salon.forma, nuevos.salon.techo], ["ele", "carpa"]);
+  igual("luces inventadas se descartan", nuevos.salon.luces, undefined);
+  igual("variante válida queda, forma que no corresponde se descarta", [nuevos.salon.elementos[0].variante, nuevos.salon.elementos[0].forma], ["lavanda", undefined]);
+  const achicado = ajustarSalon({ ...r.salon, elementos: [r.nuevo], ancho: 40, largo: 30 });
+  igual("si el salón crece sobre el jardín, el jardín sale afuera", G.ladoDe(achicado.elementos[0], achicado), "afuera");
+  igual("las piezas con forma tienen su área", Math.round(G.areaPieza({ id: "x", tipo: "estructura", clase: "pista", nombre: "", x: 0, y: 0, ancho: 6, largo: 6, giro: 0, forma: "redonda" })), 28);
+}
+
 console.log(fallas ? `\n${fallas} fallas` : "\nTodo bien");
 process.exit(fallas ? 1 : 0);

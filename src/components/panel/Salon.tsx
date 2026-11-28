@@ -5,21 +5,48 @@ import { useEffect, useMemo, useState } from "react";
 import {
   area,
   CATALOGO,
+  agregarPieza,
+  ajustarSalon,
+  CLASES_AFUERA,
+  CLASES_DECO,
   CLASES_ESTRUCTURA,
   CLASES_MESA,
-  CLASES_ZONA,
   capacidadSugerida,
   distribuirMesas,
   encerrar,
   idNuevo,
   metricas,
-  nuevoElemento,
   ocupacion,
   siguienteNumero,
   ubicarLibre,
 } from "@/panel/logica";
 import { buscarSalon, medidaSalon, sugerirSalon } from "@/panel/buscar";
-import { PISOS, pisoDeZona, type Clase, type DocPanel, type Elemento, type Piso, type Salon as TSalon } from "@/panel/tipos";
+import { recorteDe } from "@/panel/geometria";
+import {
+  CENTROS,
+  FORMAS_DE,
+  FORMAS_SALON,
+  formaDe,
+  LUCES_SALON,
+  LUCES_ZONA,
+  NOMBRE_FORMA,
+  PISOS,
+  pisoDeZona,
+  SILLAS,
+  TECHOS_GALERIA,
+  TECHOS_SALON,
+  VARIANTES,
+  varianteDe,
+  type Clase,
+  type DocPanel,
+  type Donde,
+  type Elemento,
+  type FormaPieza,
+  type FormaSalon,
+  type Piso,
+  type Salon as TSalon,
+  type Terreno,
+} from "@/panel/tipos";
 import { Icono } from "./iconos";
 import { Asistente } from "./Asistente";
 import type { Cambiar } from "./Panel";
@@ -158,9 +185,9 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
 
   const ponerSalon = (s: Partial<TSalon>) =>
     cambiar((d) => {
-      const nuevo = { ...d.salon, ...s };
-      // Si el salón se achica, nada queda afuera.
-      return { ...d, salon: { ...nuevo, elementos: nuevo.elementos.map((e) => encerrar(e, nuevo)) } };
+      // Si el salón cambia de forma o se achica, todo vuelve a un lugar posible
+      // y lo de afuera sale al terreno.
+      return { ...d, salon: ajustarSalon({ ...d.salon, ...s }, d.salon) };
     }, "salon-medidas");
 
   const ponerElementos = (els: Elemento[], clave?: string) => {
@@ -180,7 +207,13 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
     elegir(nuevos.map((e) => e.id));
   };
 
-  const agregar = (clase: Clase) => sumar([nuevoElemento(clase, salon)]);
+  /** Agrega una pieza; lo de afuera puede agrandar el terreno para entrar. */
+  const agregar = (clase: Clase) => {
+    const { salon: con, nuevo } = agregarPieza(clase, salon);
+    cambiar((d) => ({ ...d, salon: { ...d.salon, terreno: con.terreno, elementos: [...d.salon.elementos, nuevo] } }));
+    elegir([nuevo.id]);
+    if (con.terreno !== salon.terreno) avisar("Sumé terreno alrededor del salón para que entre");
+  };
 
   /** Pone la pieza del buscador en el plano y deja anotado qué se puso. */
   const ponerHallado = (clase: Clase) => {
@@ -330,11 +363,24 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
           <input type="number" min={4} max={200} step={0.5} value={salon.largo} onChange={(e) => ponerSalon({ largo: Math.min(200, Math.max(4, leer(e.target.value) || 4)) })} />
         </label>
         <label className="pnl-campo pnl-salon__piso">
+          <span>Forma</span>
+          <select className="pnl-select" value={salon.forma ?? "rect"} onChange={(e) => ponerSalon({ forma: e.target.value as FormaSalon })}>
+            {FORMAS_SALON.map((f) => <option key={f.id} value={f.id}>{f.nombre}</option>)}
+          </select>
+        </label>
+        <label className="pnl-campo pnl-salon__piso">
           <span>Piso del salón</span>
           <select className="pnl-select" value={salon.piso ?? "porcelanato"} onChange={(e) => ponerSalon({ piso: e.target.value as Piso })}>
             <ElegirPiso />
           </select>
         </label>
+        {(salon.forma === "ele" || salon.forma === "u") && <Recortes salon={salon} poner={ponerSalon} />}
+        {salon.forma === "ochavado" && (
+          <label className="pnl-campo pnl-alta__corto">
+            <span>Ochava (m)</span>
+            <input type="number" min={0.5} step={0.5} value={salon.ochava ?? Math.round(Math.min(salon.ancho, salon.largo) * 0.15)} onChange={(e) => ponerSalon({ ochava: Math.max(0.5, leer(e.target.value) || 0.5) })} />
+          </label>
+        )}
         <div className="pnl-cifras pnl-cifras--chicas">
           <Cifra valor={m2(m.areaTotal)} etiqueta="m² totales" fuerte />
           <Cifra valor={m2(m.areaInterior)} etiqueta="m² adentro" />
@@ -343,6 +389,36 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
           <Cifra valor={m2(m.areaLibre)} etiqueta="m² libres" />
           <Cifra valor={porPersona ? dec(porPersona) : "—"} etiqueta="m² por persona" />
         </div>
+        <details className="pnl-salon__mas">
+          <summary>Techo, luces, sillas y terreno</summary>
+          <div className="pnl-salon__mas-cuerpo">
+            <Elegir rotulo="Techo" valor={salon.techo ?? "cerrado"} opciones={TECHOS_SALON} onCambiar={(v) => ponerSalon({ techo: v })} />
+            <Elegir rotulo="Luces" valor={salon.luces ?? "calidas"} opciones={LUCES_SALON} onCambiar={(v) => ponerSalon({ luces: v })} />
+            <Elegir rotulo="Sillas" valor={salon.sillas ?? "tiffany"} opciones={SILLAS} onCambiar={(v) => ponerSalon({ sillas: v })} />
+            <Elegir rotulo="Centros de mesa" valor={salon.centros ?? "bajos"} opciones={CENTROS} onCambiar={(v) => ponerSalon({ centros: v })} />
+            <label className="pnl-check pnl-salon__ventanales">
+              <input type="checkbox" checked={!!salon.ventanales} onChange={(e) => ponerSalon({ ventanales: e.target.checked || undefined })} />
+              Paredes con ventanales
+            </label>
+            <fieldset className="pnl-salon__terreno">
+              <legend>Terreno alrededor (m)</legend>
+              {(["arriba", "abajo", "izquierda", "derecha"] as (keyof Terreno)[]).map((k) => (
+                <label key={k} className="pnl-campo">
+                  <span>{k[0].toUpperCase() + k.slice(1)}</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={50}
+                    step={1}
+                    value={salon.terreno?.[k] ?? 0}
+                    onChange={(e) => ponerSalon({ terreno: { arriba: 0, abajo: 0, izquierda: 0, derecha: 0, ...salon.terreno, [k]: Math.min(50, Math.max(0, leer(e.target.value) || 0)) } })}
+                  />
+                </label>
+              ))}
+              <p className="pnl-nota">El jardín, la galería y la pileta van acá, afuera de las paredes. Si no entran, el terreno crece solo.</p>
+            </fieldset>
+          </div>
+        </details>
       </div>
 
       <div className="pnl-salon" data-paleta={paletaAbierta ? undefined : "cerrada"}>
@@ -430,7 +506,8 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
             <>
               <Grupo titulo="Mesas" clases={CLASES_MESA} onAgregar={agregar} />
               <Grupo titulo="Estructuras" clases={CLASES_ESTRUCTURA} onAgregar={agregar} />
-              <Grupo titulo="Zonas" clases={CLASES_ZONA} onAgregar={agregar} />
+              <Grupo titulo="Afuera" clases={CLASES_AFUERA} onAgregar={agregar} />
+              <Grupo titulo="Decoración" clases={CLASES_DECO} onAgregar={agregar} />
             </>
           )}
 
@@ -617,6 +694,17 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
                 })()}
               </>
             )}
+            {(FORMAS_DE[elegido.clase]?.length ?? 0) > 1 && (
+              <Elegir
+                rotulo="Forma"
+                valor={formaDe(elegido)}
+                opciones={FORMAS_DE[elegido.clase]!.map((f) => ({ id: f, nombre: NOMBRE_FORMA[f] }))}
+                onCambiar={(v: FormaPieza) => editar({ forma: v }, "forma")}
+              />
+            )}
+            {VARIANTES[elegido.clase] && (
+              <Elegir rotulo={elegido.clase === "exterior" ? "Árboles" : "Tipo"} valor={varianteDe(elegido)} opciones={VARIANTES[elegido.clase]!} onCambiar={(v) => editar({ variante: v }, "variante")} />
+            )}
             {elegido.tipo === "zona" && (
               <label className="pnl-campo">
                 <span>Piso</span>
@@ -625,6 +713,9 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
                 </select>
               </label>
             )}
+            {elegido.clase === "galeria" && <Elegir rotulo="Techo" valor={elegido.techo ?? "pergola"} opciones={TECHOS_GALERIA} onCambiar={(v) => editar({ techo: v }, "techo")} />}
+            {elegido.tipo === "zona" && <Elegir rotulo="Luces" valor={elegido.luces ?? "ninguna"} opciones={LUCES_ZONA} onCambiar={(v) => editar({ luces: v }, "luces")} />}
+            {elegido.clase === "entrada" && <p className="pnl-nota">La entrada se pega a la pared más cercana y abre una puerta.</p>}
             <p className="pnl-nota">
               {dec(area(elegido))} m² {elegido.tipo === "mesa" && `· ${ocupacion(doc.invitados).get(elegido.id) ?? 0} sentados`}
             </p>
@@ -685,5 +776,52 @@ function BotonBloqueo({ bloqueado, varios = false, onClick }: { bloqueado: boole
         <span className="pnl-tenue">{bloqueado ? "No se mueven al arrastrar. Tocá para liberar." : "Así no se mueve si la tocás sin querer."}</span>
       </span>
     </button>
+  );
+}
+
+/** Un desplegable de opciones con nombre. */
+function Elegir<T extends string>({ rotulo, valor, opciones, onCambiar }: { rotulo: string; valor: T; opciones: { id: T; nombre: string }[]; onCambiar: (v: T) => void }) {
+  return (
+    <label className="pnl-campo">
+      <span>{rotulo}</span>
+      <select className="pnl-select" value={valor} onChange={(e) => onCambiar(e.target.value as T)}>
+        {opciones.map((o) => <option key={o.id} value={o.id}>{o.nombre}</option>)}
+      </select>
+    </label>
+  );
+}
+
+const ESQUINAS: { id: Donde; nombre: string }[] = [
+  { id: "ne", nombre: "Arriba a la derecha" },
+  { id: "no", nombre: "Arriba a la izquierda" },
+  { id: "se", nombre: "Abajo a la derecha" },
+  { id: "so", nombre: "Abajo a la izquierda" },
+];
+const LADOS: { id: Donde; nombre: string }[] = [
+  { id: "n", nombre: "Arriba" },
+  { id: "s", nombre: "Abajo" },
+  { id: "o", nombre: "Izquierda" },
+  { id: "e", nombre: "Derecha" },
+];
+
+/** El recorte de un salón en L (una esquina) o en U (un entrante en un lado). */
+function Recortes({ salon, poner }: { salon: TSalon; poner: (s: Partial<TSalon>) => void }) {
+  const r = recorteDe(salon);
+  const ele = salon.forma === "ele";
+  const lista = ele ? ESQUINAS : LADOS;
+  const donde = lista.some((o) => o.id === r.donde) ? r.donde : lista[0].id;
+  const cambiar = (c: Partial<typeof r>) => poner({ recorte: { ancho: r.ancho, largo: r.largo, donde, ...c } });
+  return (
+    <>
+      <Elegir rotulo={ele ? "Esquina recortada" : "Lado abierto"} valor={donde} opciones={lista} onCambiar={(v) => cambiar({ donde: v })} />
+      <label className="pnl-campo pnl-alta__corto">
+        <span>{ele ? "Recorte ancho" : "Abertura"} (m)</span>
+        <input type="number" min={1} step={0.5} value={r.ancho} onChange={(e) => cambiar({ ancho: Math.max(1, Number(e.target.value.replace(",", ".")) || 1) })} />
+      </label>
+      <label className="pnl-campo pnl-alta__corto">
+        <span>{ele ? "Recorte largo" : "Fondo"} (m)</span>
+        <input type="number" min={1} step={0.5} value={r.largo} onChange={(e) => cambiar({ largo: Math.max(1, Number(e.target.value.replace(",", ".")) || 1) })} />
+      </label>
+    </>
   );
 }

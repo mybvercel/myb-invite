@@ -118,11 +118,101 @@ export type Clase =
   | "entrada"
   | "alfombra"
   | "estructura"
-  // Zonas: áreas del lugar, no bloquean
+  // Afuera: van en el terreno, fuera de las paredes del salón
   | "exterior"
-  | "galeria";
+  | "galeria"
+  | "pileta"
+  // Decoración: no ocupan lugar ni chocan con nada
+  | "flores"
+  | "planta"
+  | "luz"
+  | "arco";
 
-export type Tipo = "mesa" | "estructura" | "zona";
+export type Tipo = "mesa" | "estructura" | "zona" | "deco";
+
+/** La forma de una pieza vista desde arriba, dentro de su ancho × largo. */
+export type FormaPieza = "rect" | "redonda" | "ovalada" | "ele" | "semicirculo" | "organica" | "anillo";
+
+export const NOMBRE_FORMA: Record<FormaPieza, string> = {
+  rect: "Rectangular",
+  redonda: "Redonda",
+  ovalada: "Ovalada",
+  ele: "En L",
+  semicirculo: "Frente curvo",
+  organica: "Orgánica",
+  anillo: "Isla redonda",
+};
+
+/** Qué formas tiene cada pieza. La primera es la de siempre. */
+export const FORMAS_DE: Partial<Record<Clase, FormaPieza[]>> = {
+  pista: ["rect", "redonda", "ovalada"],
+  escenario: ["rect", "semicirculo"],
+  barra: ["rect", "ele", "anillo"],
+  dulce: ["rect", "semicirculo"],
+  estructura: ["rect", "redonda", "ovalada", "ele", "semicirculo"],
+  exterior: ["rect", "ovalada", "organica", "ele"],
+  galeria: ["rect", "ele"],
+  pileta: ["rect", "ovalada", "organica"],
+  flores: ["rect", "redonda", "ovalada"],
+};
+
+/** Variantes de cada pieza (qué flor, qué planta, qué luz). La primera es la de siempre. */
+export const VARIANTES: Partial<Record<Clase, { id: string; nombre: string }[]>> = {
+  flores: [
+    { id: "rosas", nombre: "Rosas" },
+    { id: "blancas", nombre: "Jardín blanco" },
+    { id: "hortensias", nombre: "Hortensias" },
+    { id: "lavanda", nombre: "Lavanda" },
+    { id: "girasoles", nombre: "Girasoles" },
+    { id: "silvestres", nombre: "Silvestres" },
+  ],
+  planta: [
+    { id: "olivo", nombre: "Olivo" },
+    { id: "palmera", nombre: "Palmera" },
+    { id: "cipres", nombre: "Ciprés" },
+    { id: "topiario", nombre: "Topiario en maceta" },
+    { id: "maceta", nombre: "Maceta con verde" },
+  ],
+  luz: [
+    { id: "farol", nombre: "Farol de pie" },
+    { id: "candelabro", nombre: "Candelabro" },
+    { id: "antorcha", nombre: "Antorcha" },
+    { id: "velas", nombre: "Velas en el piso" },
+  ],
+  arco: [
+    { id: "floral", nombre: "Arco floral" },
+    { id: "madera", nombre: "Pórtico de madera" },
+    { id: "circular", nombre: "Aro con flores" },
+  ],
+  exterior: [
+    { id: "arboles", nombre: "Árboles" },
+    { id: "olivos", nombre: "Olivos" },
+    { id: "palmeras", nombre: "Palmeras" },
+    { id: "sin", nombre: "Sin árboles" },
+  ],
+  pista: [
+    { id: "damero", nombre: "Damero" },
+    { id: "led", nombre: "Luces LED" },
+    { id: "madera", nombre: "Madera" },
+  ],
+};
+
+export const varianteDe = (e: { clase: Clase; variante?: string }) => e.variante ?? VARIANTES[e.clase]?.[0]?.id ?? "";
+export const formaDe = (e: { clase: Clase; forma?: FormaPieza }): FormaPieza => e.forma ?? FORMAS_DE[e.clase]?.[0] ?? "rect";
+
+export type LucesZona = "ninguna" | "guirnaldas" | "faroles";
+export const LUCES_ZONA: { id: LucesZona; nombre: string }[] = [
+  { id: "ninguna", nombre: "Sin luces" },
+  { id: "guirnaldas", nombre: "Guirnaldas de focos" },
+  { id: "faroles", nombre: "Faroles en el borde" },
+];
+
+export type TechoGaleria = "pergola" | "cubierta" | "lona";
+export const TECHOS_GALERIA: { id: TechoGaleria; nombre: string }[] = [
+  { id: "pergola", nombre: "Pérgola de vigas" },
+  { id: "cubierta", nombre: "Techada" },
+  { id: "lona", nombre: "Velas de lona" },
+];
 
 export type Elemento = {
   id: string;
@@ -149,6 +239,14 @@ export type Elemento = {
   bloqueado?: boolean;
   /** Sólo zonas: de qué es el piso. Si falta, el de siempre de esa zona. */
   piso?: Piso;
+  /** Forma vista desde arriba (ver FORMAS_DE). Si falta, la de siempre. */
+  forma?: FormaPieza;
+  /** Qué flor, planta o luz es (ver VARIANTES). */
+  variante?: string;
+  /** Sólo zonas: luces colgadas o faroles. */
+  luces?: LucesZona;
+  /** Sólo galerías: qué la cubre. */
+  techo?: TechoGaleria;
 };
 
 /* ── Pisos ─────────────────────────────────────────────────────
@@ -173,13 +271,74 @@ export const PISOS: { id: Piso; nombre: string; afuera: boolean }[] = [
 /** El piso que tiene una zona cuando nadie lo eligió. */
 export const pisoDeZona = (e: { clase: Clase; piso?: Piso }): Piso => e.piso ?? (e.clase === "galeria" ? "laja" : "pasto");
 
+/** Forma del edificio: rectangular, en L, en U u ochavado (esquinas cortadas). */
+export type FormaSalon = "rect" | "ele" | "u" | "ochavado";
+export const FORMAS_SALON: { id: FormaSalon; nombre: string }[] = [
+  { id: "rect", nombre: "Rectangular" },
+  { id: "ele", nombre: "En L" },
+  { id: "u", nombre: "En U" },
+  { id: "ochavado", nombre: "Ochavado" },
+];
+
+/** Dónde está el recorte: una esquina (en L) o un lado (en U). n = arriba, s = abajo, o = izquierda, e = derecha. */
+export type Donde = "no" | "ne" | "so" | "se" | "n" | "s" | "e" | "o";
+
+export type Recorte = { ancho: number; largo: number; donde: Donde };
+
+/** Metros de terreno alrededor del salón: ahí van el jardín, la galería y la pileta. */
+export type Terreno = { arriba: number; abajo: number; izquierda: number; derecha: number };
+
+export type TechoSalon = "cerrado" | "vidrio" | "carpa" | "abierto";
+export const TECHOS_SALON: { id: TechoSalon; nombre: string }[] = [
+  { id: "cerrado", nombre: "Techo cerrado" },
+  { id: "vidrio", nombre: "Techo de vidrio" },
+  { id: "carpa", nombre: "Carpa con picos" },
+  { id: "abierto", nombre: "Al aire libre" },
+];
+
+export type LucesSalon = "calidas" | "guirnaldas" | "aranas" | "velas";
+export const LUCES_SALON: { id: LucesSalon; nombre: string }[] = [
+  { id: "calidas", nombre: "Luz cálida general" },
+  { id: "guirnaldas", nombre: "Guirnaldas de focos" },
+  { id: "aranas", nombre: "Arañas de cristal" },
+  { id: "velas", nombre: "Velas en las mesas" },
+];
+
+export type EstiloSilla = "tiffany" | "crossback" | "ghost" | "plegable";
+export const SILLAS: { id: EstiloSilla; nombre: string }[] = [
+  { id: "tiffany", nombre: "Tiffany dorada" },
+  { id: "crossback", nombre: "Crossback de madera" },
+  { id: "ghost", nombre: "Ghost transparente" },
+  { id: "plegable", nombre: "Plegable blanca" },
+];
+
+export type Centro = "bajos" | "altos" | "velas" | "ninguno";
+export const CENTROS: { id: Centro; nombre: string }[] = [
+  { id: "bajos", nombre: "Flores bajas" },
+  { id: "altos", nombre: "Arreglos altos" },
+  { id: "velas", nombre: "Velas" },
+  { id: "ninguno", nombre: "Sin centro" },
+];
+
 export type Salon = {
-  /** Metros. El plano completo del lugar, interior y exterior. */
+  /** Metros: el rectángulo que encierra al salón (el edificio, sin el terreno). */
   ancho: number;
   largo: number;
   elementos: Elemento[];
   /** El piso del salón. Si falta, porcelanato. */
   piso?: Piso;
+  forma?: FormaSalon;
+  /** En L y en U: el pedazo que no es salón (en L puede ser jardín). */
+  recorte?: Recorte;
+  /** Ochavado: cuántos metros se cortan en cada esquina. */
+  ochava?: number;
+  terreno?: Terreno;
+  techo?: TechoSalon;
+  luces?: LucesSalon;
+  sillas?: EstiloSilla;
+  centros?: Centro;
+  /** Paredes con ventanales de vidrio. */
+  ventanales?: boolean;
 };
 
 /* ── Estilo del panel ──────────────────────────────────────── */

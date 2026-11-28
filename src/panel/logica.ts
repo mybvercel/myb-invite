@@ -1,6 +1,17 @@
 import type { Confirmacion } from "@/lib/rsvp-comun";
+import { areaPieza, areaPoligono, contornoSalon, ladoDe, lugarCercano, lugarValido, ocupa, pegarAPared, terrenoDe, TERRENO_VACIO, vaAfuera } from "./geometria";
 import {
   AJUSTES_INICIALES,
+  CENTROS,
+  FORMAS_DE,
+  FORMAS_SALON,
+  LUCES_SALON,
+  LUCES_ZONA,
+  SILLAS,
+  TECHOS_GALERIA,
+  TECHOS_SALON,
+  VARIANTES,
+  type Terreno,
   docVacio,
   ETAPAS,
   MONEDAS,
@@ -23,6 +34,7 @@ import {
   type Plantilla,
   type Responsable,
   type Rubro,
+  type Recorte,
   type Salon,
   type Tarea,
   type Tipo,
@@ -329,11 +341,20 @@ export const CATALOGO: Record<Clase, Ficha> = {
 
   exterior: { tipo: "zona", nombre: "Jardín", ancho: 10, largo: 8 },
   galeria: { tipo: "zona", nombre: "Galería", ancho: 10, largo: 3 },
+  pileta: { tipo: "estructura", nombre: "Pileta", ancho: 8, largo: 4 },
+
+  flores: { tipo: "deco", nombre: "Flores", ancho: 1.2, largo: 0.6 },
+  planta: { tipo: "deco", nombre: "Planta", ancho: 1, largo: 1 },
+  luz: { tipo: "deco", nombre: "Luz", ancho: 0.5, largo: 0.5 },
+  arco: { tipo: "deco", nombre: "Arco de ceremonia", ancho: 2.4, largo: 0.6 },
 };
 
 export const CLASES_MESA: Clase[] = ["redonda", "rectangular", "imperial"];
 export const CLASES_ESTRUCTURA: Clase[] = ["pista", "escenario", "dj", "barra", "dulce", "alfombra", "entrada", "columna", "bano", "cocina", "estructura"];
 export const CLASES_ZONA: Clase[] = ["exterior", "galeria"];
+/** Lo que va en el terreno, fuera del salón. */
+export const CLASES_AFUERA: Clase[] = ["exterior", "galeria", "pileta"];
+export const CLASES_DECO: Clase[] = ["flores", "planta", "luz", "arco"];
 
 /**
  * Sillas que entran en una mesa. Redonda: una persona cada 47 cm de
@@ -367,11 +388,11 @@ export const huella = (e: Elemento) => caja(e, e.tipo === "mesa" ? SILLA : 0);
 export const tocan = (a: Caja, b: Caja) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
 export const area = (e: Elemento) =>
-  e.clase === "redonda" ? Math.PI * (e.ancho / 2) ** 2 : e.ancho * e.largo;
+  e.clase === "redonda" ? Math.PI * (e.ancho / 2) ** 2 : e.tipo === "mesa" ? e.ancho * e.largo : areaPieza(e);
 
-/** Pares de elementos que se pisan. Las zonas no cuentan: son áreas, no cosas. */
+/** Pares de elementos que se pisan. Las zonas y la decoración no cuentan: son áreas y adornos, no cosas. */
 export function choques(salon: Salon) {
-  const solidos = salon.elementos.filter((e) => e.tipo !== "zona");
+  const solidos = salon.elementos.filter((e) => e.tipo !== "zona" && e.tipo !== "deco");
   const pares: [Elemento, Elemento][] = [];
   for (let i = 0; i < solidos.length; i++) {
     for (let j = i + 1; j < solidos.length; j++) {
@@ -381,14 +402,88 @@ export function choques(salon: Salon) {
   return pares;
 }
 
-/** Deja al elemento adentro del plano. */
-export function encerrar(e: Elemento, salon: Salon): Elemento {
+/**
+ * Deja al elemento en un lugar posible: dentro del terreno, sin atravesar una
+ * pared, y afuera del salón si es un jardín, una galería o la pileta. La
+ * entrada se pega a la pared más cercana y abre una puerta.
+ */
+export function encerrar(e: Elemento, salon: Salon, adentro = false): Elemento {
+  const t = terrenoDe(salon);
   const { w, h } = medidas(e);
-  return {
+  const q = {
     ...e,
-    x: entre(redondear(e.x), w / 2, Math.max(w / 2, salon.ancho - w / 2)),
-    y: entre(redondear(e.y), h / 2, Math.max(h / 2, salon.largo - h / 2)),
+    x: entre(redondear(e.x), t.x0 + w / 2, Math.max(t.x0 + w / 2, t.x1 - w / 2)),
+    y: entre(redondear(e.y), t.y0 + h / 2, Math.max(t.y0 + h / 2, t.y1 - h / 2)),
   };
+  if (e.clase === "entrada") return pegarAPared(q, salon);
+  return lugarCercano(q, salon, adentro) ?? q;
+}
+
+/**
+ * Un lugar afuera para una zona o la pileta: pegado al salón si se puede, sin
+ * pisar otra cosa de afuera. Null si en el terreno no entra.
+ */
+export function ubicarAfuera(e: Elemento, salon: Salon): Elemento | null {
+  const t = terrenoDe(salon);
+  const contorno = contornoSalon(salon);
+  const { w, h } = medidas(e);
+  const otros = salon.elementos.filter((o) => o.id !== e.id && ladoDe(o, salon, contorno) !== "adentro" && o.tipo !== "deco").map(ocupa);
+  let mejor: { e: Elemento; d: number } | null = null;
+  for (let y = t.y0 + h / 2; y <= t.y1 - h / 2 + 1e-6; y += 0.5) {
+    for (let x = t.x0 + w / 2; x <= t.x1 - w / 2 + 1e-6; x += 0.5) {
+      // Distancia al salón: lo más pegado posible, como una galería o un jardín de verdad.
+      const d = Math.max(0, -x - w / 2, x - w / 2 - salon.ancho) + Math.max(0, -y - h / 2, y - h / 2 - salon.largo);
+      if (mejor && d >= mejor.d) continue;
+      const q = { ...e, x: redondear(x), y: redondear(y) };
+      if (!lugarValido(q, salon, contorno)) continue;
+      if (otros.some((o) => tocan(ocupa(q), o))) continue;
+      mejor = { e: q, d };
+    }
+  }
+  return mejor?.e ?? null;
+}
+
+/** Agranda el terreno para que entre algo de afuera: del lado que ya tenga más terreno, o abajo. */
+function crecerTerreno(salon: Salon, e: Elemento): Terreno {
+  const t = salon.terreno ?? TERRENO_VACIO;
+  const lados = ["abajo", "derecha", "arriba", "izquierda"] as const;
+  const lado = e.clase === "galeria" ? "abajo" : lados.reduce((a, b) => (t[b] > t[a] ? b : a), "abajo");
+  const falta = (lado === "abajo" || lado === "arriba" ? Math.min(e.ancho, e.largo) : Math.max(e.ancho, e.largo)) + 1.5;
+  return { ...t, [lado]: Math.min(50, Math.round(t[lado] + falta)) };
+}
+
+/**
+ * Agrega una pieza al salón. Lo de afuera (jardín, galería, pileta) va en el
+ * terreno; si no entra, el terreno se agranda. Devuelve el salón (quizá con
+ * más terreno) y la pieza nueva, todavía sin sumar.
+ */
+export function agregarPieza(clase: Clase, salon: Salon): { salon: Salon; nuevo: Elemento } {
+  const nuevo = nuevoElemento(clase, salon);
+  if (!vaAfuera(nuevo) || lugarValido(nuevo, salon)) return { salon, nuevo };
+  const mas = { ...salon, terreno: crecerTerreno(salon, nuevo) };
+  return { salon: mas, nuevo: ubicarAfuera(nuevo, mas) ?? encerrar(nuevo, mas) };
+}
+
+/**
+ * Después de cambiar la forma o el tamaño del salón: todo vuelve a un lugar
+ * posible, y lo de afuera que quedó adentro sale al terreno (que crece si hace falta).
+ */
+export function ajustarSalon(salon: Salon, antes?: Salon): Salon {
+  // Lo que estaba adentro del salón sigue adentro aunque cambie la forma (una
+  // mesa no queda en el recorte de la L).
+  const contornoAntes = antes ? contornoSalon(antes) : null;
+  const estabaAdentro = (e: Elemento) => !!antes && !!contornoAntes && !vaAfuera(e) && ladoDe(e, antes, contornoAntes) === "adentro";
+  let s: Salon = { ...salon, elementos: salon.elementos.map((e) => encerrar(e, salon, estabaAdentro(e))) };
+  for (const e of s.elementos) {
+    if (!vaAfuera(e) || lugarValido(e, s)) continue;
+    let q = ubicarAfuera(e, s);
+    if (!q) {
+      s = { ...s, terreno: crecerTerreno(s, e) };
+      q = ubicarAfuera(e, s);
+    }
+    if (q) s = { ...s, elementos: s.elementos.map((x) => (x.id === q!.id ? q! : x)) };
+  }
+  return s;
 }
 
 /* ── Crear y ubicar ──────────────────────────────────────────── */
@@ -410,6 +505,9 @@ export function nuevoElemento(clase: Clase, salon: Salon): Elemento {
     giro: 0,
     ...(f.tipo === "mesa" ? { capacidad: capacidadSugerida(clase, f.ancho, f.largo) } : {}),
   };
+  if (vaAfuera(base)) return ubicarAfuera(base, salon) ?? encerrar(base, salon);
+  // La entrada va en la pared de abajo, al medio (después se corre a mano).
+  if (clase === "entrada") return pegarAPared({ ...base, y: salon.largo }, salon);
   return ubicarLibre(base, salon) ?? encerrar(base, salon);
 }
 
@@ -422,8 +520,9 @@ export function ubicarLibre(e: Elemento, salon: Salon, pasillo = 0.9): Elemento 
   if (e.tipo === "zona") return encerrar(e, salon);
 
   const otros = salon.elementos.filter((o) => o.id !== e.id);
+  const contorno = contornoSalon(salon);
   const obstaculos = otros
-    .filter((o) => o.tipo !== "zona" || (e.tipo === "mesa" && o.clase === "exterior"))
+    .filter((o) => (o.tipo !== "zona" || (e.tipo === "mesa" && o.clase === "exterior")) && (o.tipo !== "deco" || e.tipo === "deco"))
     .map((o) => (o.tipo === "zona" ? caja(o) : huella(o)));
 
   const h = huella(e);
@@ -434,7 +533,10 @@ export function ubicarLibre(e: Elemento, salon: Salon, pasillo = 0.9): Elemento 
   for (let y = mh / 2 + 0.5; y <= salon.largo - mh / 2 - 0.5 + 1e-6; y += paso) {
     for (let x = mw / 2 + 0.5; x <= salon.ancho - mw / 2 - 0.5 + 1e-6; x += paso) {
       const prueba = { x0: x - mw / 2 - pasillo / 2, y0: y - mh / 2 - pasillo / 2, x1: x + mw / 2 + pasillo / 2, y1: y + mh / 2 + pasillo / 2 };
-      if (!obstaculos.some((o) => tocan(prueba, o))) return { ...e, x: redondear(x), y: redondear(y) };
+      if (obstaculos.some((o) => tocan(prueba, o))) continue;
+      const q = { ...e, x: redondear(x), y: redondear(y) };
+      // En un salón en L o en U, el hueco del recorte no es salón.
+      if (ladoDe(q, salon, contorno) === "adentro") return q;
     }
   }
   return null;
@@ -646,11 +748,14 @@ export function metricas(doc: DocPanel) {
     for (const c of i.comidas) if (c !== "Sin restricciones") comidas.set(c, (comidas.get(c) ?? 0) + 1);
   }
 
-  const areaTotal = salon.ancho * salon.largo;
-  const areaExterior = zonas.filter((z) => z.clase === "exterior").reduce((t, z) => t + area(z), 0);
-  // La alfombra se camina: no cuenta como superficie ocupada.
-  const areaEstructuras = estructuras.filter((e) => e.clase !== "alfombra").reduce((t, e) => t + area(e), 0);
-  const areaMesas = mesas.reduce((t, m) => {
+  const contorno = contornoSalon(salon);
+  const areaInterior = areaPoligono(contorno);
+  const areaExterior = zonas.reduce((t, z) => t + area(z), 0);
+  const areaTotal = areaInterior + areaExterior;
+  const adentro = (e: Elemento) => ladoDe(e, salon, contorno) === "adentro";
+  // La alfombra se camina: no cuenta como superficie ocupada. Lo de afuera tampoco ocupa el salón.
+  const areaEstructuras = estructuras.filter((e) => e.clase !== "alfombra" && adentro(e)).reduce((t, e) => t + area(e), 0);
+  const areaMesas = mesas.filter(adentro).reduce((t, m) => {
     const h = huella(m);
     return t + (h.x1 - h.x0) * (h.y1 - h.y0);
   }, 0);
@@ -667,11 +772,11 @@ export function metricas(doc: DocPanel) {
     lugares: mesas.reduce((t, m) => t + (m.capacidad ?? 0), 0),
     comidas: [...comidas.entries()].sort((a, b) => b[1] - a[1]),
     areaTotal,
-    areaInterior: areaTotal - areaExterior,
+    areaInterior,
     areaExterior,
     areaEstructuras,
     areaMesas,
-    areaLibre: Math.max(0, areaTotal - areaExterior - areaEstructuras - areaMesas),
+    areaLibre: Math.max(0, areaInterior - areaEstructuras - areaMesas),
     pista: estructuras.filter((e) => e.clase === "pista").reduce((t, e) => t + area(e), 0),
   };
 }
@@ -777,7 +882,10 @@ const num = (v: unknown, min: number, max: number, def: number) => {
 };
 const color = (v: unknown, def: string) => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : def);
 
-const TIPOS: Tipo[] = ["mesa", "estructura", "zona"];
+const TIPOS: Tipo[] = ["mesa", "estructura", "zona", "deco"];
+const unoDe = <T extends string>(v: unknown, lista: { id: T }[]): T | undefined => (lista.some((o) => o.id === v) ? (v as T) : undefined);
+/** Sólo los campos que vinieron bien: así un doc viejo no gana campos vacíos. */
+const si = <K extends string, V>(k: K, v: V | undefined) => (v === undefined ? {} : ({ [k]: v } as Record<K, V>));
 const esPiso = (v: unknown): v is Piso => PISOS.some((p) => p.id === v);
 
 export function sanearDoc(bruto: unknown, previo: DocPanel): DocPanel | null {
@@ -786,10 +894,22 @@ export function sanearDoc(bruto: unknown, previo: DocPanel): DocPanel | null {
   const s = (d.salon ?? {}) as Record<string, unknown>;
   const t = (d.tema ?? {}) as Record<string, unknown>;
 
-  const salon: Salon = {
+  const tr = (typeof s.terreno === "object" && s.terreno ? s.terreno : {}) as Record<string, unknown>;
+  const rc = (typeof s.recorte === "object" && s.recorte ? s.recorte : null) as Record<string, unknown> | null;
+  const DONDES = ["no", "ne", "so", "se", "n", "s", "e", "o"];
+  let salon: Salon = {
     ...(esPiso(s.piso) ? { piso: s.piso } : {}),
     ancho: num(s.ancho, 4, 200, 24),
     largo: num(s.largo, 4, 200, 16),
+    ...si("forma", unoDe(s.forma, FORMAS_SALON)),
+    ...(rc ? { recorte: { ancho: num(rc.ancho, 1, 196, 6), largo: num(rc.largo, 1, 196, 6), donde: (DONDES.includes(rc.donde as string) ? rc.donde : "ne") as Recorte["donde"] } } : {}),
+    ...(s.ochava !== undefined ? { ochava: num(s.ochava, 0.5, 100, 3) } : {}),
+    terreno: { arriba: num(tr.arriba, 0, 50, 0), abajo: num(tr.abajo, 0, 50, 0), izquierda: num(tr.izquierda, 0, 50, 0), derecha: num(tr.derecha, 0, 50, 0) },
+    ...si("techo", unoDe(s.techo, TECHOS_SALON)),
+    ...si("luces", unoDe(s.luces, LUCES_SALON)),
+    ...si("sillas", unoDe(s.sillas, SILLAS)),
+    ...si("centros", unoDe(s.centros, CENTROS)),
+    ...(s.ventanales === true ? { ventanales: true } : {}),
     elementos: (Array.isArray(s.elementos) ? s.elementos : []).slice(0, 400).flatMap((x): Elemento[] => {
       const e = x as Record<string, unknown>;
       const clase = e.clase as Clase;
@@ -816,10 +936,18 @@ export function sanearDoc(bruto: unknown, previo: DocPanel): DocPanel | null {
             : {}),
           ...(e.bloqueado === true ? { bloqueado: true } : {}),
           ...(tipo === "zona" && esPiso(e.piso) ? { piso: e.piso } : {}),
+          ...si("forma", FORMAS_DE[clase]?.includes(e.forma as never) ? (e.forma as Elemento["forma"]) : undefined),
+          ...si("variante", VARIANTES[clase]?.some((v) => v.id === e.variante) ? (e.variante as string) : undefined),
+          ...si("luces", tipo === "zona" ? unoDe(e.luces, LUCES_ZONA) : undefined),
+          ...si("techo", clase === "galeria" ? unoDe(e.techo, TECHOS_GALERIA) : undefined),
         },
       ];
     }),
   };
+
+  // Docs de antes del terreno: el jardín y la galería estaban dibujados adentro
+  // del salón. Salen al terreno una sola vez (después el terreno ya viene guardado).
+  if (typeof s.terreno !== "object" && salon.elementos.some(vaAfuera)) salon = ajustarSalon(salon);
 
   const idsMesa = new Set(salon.elementos.filter((e) => e.tipo === "mesa").map((e) => e.id));
 

@@ -1,4 +1,4 @@
-import { CATALOGO, CLASES_ESTRUCTURA, CLASES_MESA, CLASES_ZONA, capacidadSugerida } from "./logica";
+import { CATALOGO, CLASES_AFUERA, CLASES_DECO, CLASES_ESTRUCTURA, CLASES_MESA, capacidadSugerida } from "./logica";
 import type { Clase } from "./tipos";
 
 /**
@@ -29,13 +29,18 @@ const SINONIMOS: Partial<Record<Clase, string[]>> = {
   galeria: ["galeria de fotos", "fotos", "muro de fotos", "pasillo de fotos", "exposicion", "hall de fotos"],
   exterior: ["jardin", "jardin exterior", "afuera", "parque", "patio", "aire libre", "terraza", "quincho"],
   estructura: ["cosa", "objeto", "otro", "caja", "mueble"],
+  pileta: ["piscina", "pile", "natatorio", "agua", "pileta de natacion"],
+  flores: ["flor", "rosas", "hortensias", "lavanda", "girasoles", "cantero", "arreglo floral", "ramo"],
+  planta: ["plantas", "arbol", "olivo", "palmera", "cipres", "maceta", "macetas", "verde", "topiario"],
+  luz: ["luces", "farol", "faroles", "candelabro", "antorcha", "velas", "iluminacion", "lampara"],
+  arco: ["arco de flores", "altar", "ceremonia", "portico", "aro", "arco floral"],
 };
 
 /** Palabras que no dicen nada: "mesa DE los novios" es "mesa novios". */
 const VACIAS = new Set(["de", "del", "la", "el", "los", "las", "un", "una", "y", "en", "con", "para", "al"]);
 
 /** Orden de los grupos de la paleta: a igualdad de parecido, gana el que va primero. */
-const ORDEN: Clase[] = [...CLASES_MESA, ...CLASES_ESTRUCTURA, ...CLASES_ZONA];
+const ORDEN: Clase[] = [...CLASES_MESA, ...CLASES_ESTRUCTURA, ...CLASES_AFUERA, ...CLASES_DECO];
 
 /** Quita tildes, pasa a minúscula y deja sólo letras y números separados por un espacio. */
 export const normalizarBusqueda = (s: string) =>

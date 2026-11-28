@@ -1052,3 +1052,20 @@ body:has(.pnl--base-noche) { background: #111413; }
 .pnl-bloqueo.es-bloqueado .pnl-ico { stroke: var(--marca); }
 .pnl .pnl-salon__medidas .pnl-salon__piso { width: 11rem; }
 .pnl .pnl-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Techo, luces, sillas y terreno: plegado para no cargar la tarjeta. */
+.pnl-salon__mas { flex: 1 1 100%; border-top: 1px solid var(--linea); padding-top: 0.6rem; }
+.pnl-salon__mas > summary { cursor: pointer; font-size: 0.875rem; font-weight: 600; color: var(--tinta-2); min-height: 2rem; display: flex; align-items: center; gap: 0.4rem; list-style: none; }
+.pnl-salon__mas > summary::-webkit-details-marker { display: none; }
+.pnl-salon__mas > summary::before { content: ""; width: 0.45rem; height: 0.45rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform 150ms ease; }
+.pnl-salon__mas[open] > summary::before { transform: rotate(45deg); }
+.pnl-salon__mas > summary:hover { color: var(--tinta); }
+.pnl-salon__mas-cuerpo { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.75rem 0.85rem; padding-top: 0.6rem; align-items: end; }
+.pnl .pnl-salon__medidas .pnl-salon__mas-cuerpo .pnl-campo { width: auto; }
+.pnl-salon__ventanales { min-height: 2.6rem; }
+.pnl-salon__terreno { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: 0.5rem 0.75rem; margin: 0; padding: 0.6rem 0 0; border: 0; border-top: 1px dashed var(--linea); }
+.pnl-salon__terreno legend { padding: 0; font-size: 0.8125rem; font-weight: 600; color: var(--tinta-2); }
+.pnl-salon__terreno .pnl-nota { grid-column: 1 / -1; margin: 0; }
+.pnl .pnl-salon__medidas .pnl-salon__terreno .pnl-campo { width: auto; }
+.pnl .pnl-salon__medidas > label.pnl-campo:has(select) { width: 11rem; }
+@media (max-width: 40rem) { .pnl .pnl-salon__medidas > label.pnl-campo:has(select) { width: 100%; } }

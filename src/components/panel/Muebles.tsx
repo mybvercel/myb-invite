@@ -1,5 +1,6 @@
 import { SILLA } from "@/panel/logica";
-import { pisoDeZona, type Elemento } from "@/panel/tipos";
+import { caminoSvg, contornoPieza, dentro } from "@/panel/geometria";
+import { formaDe, pisoDeZona, varianteDe, type Elemento, type Piso } from "@/panel/tipos";
 import { RellenoPiso } from "./Pisos";
 
 /**
@@ -462,24 +463,127 @@ export function arbolesDe(e: Elemento) {
 }
 
 function Jardin({ e }: { e: Elemento }) {
-  const w = ancho(e);
-  const h = largo(e);
-  const arboles = arbolesDe(e);
+  const contorno = contornoPieza(e).afuera;
+  const variante = varianteDe(e);
+  // En un jardín ovalado u orgánico, sólo los árboles que caen adentro.
+  const arboles = variante === "sin" ? [] : arbolesDe(e).filter((a) => dentro([a.x, a.y], contorno));
   return (
     <g className="pnl-m-jardin">
-      <RellenoPiso piso={pisoDeZona(e)} x={-w / 2} y={-h / 2} w={w} h={h} rx={0.2} />
-      {arboles.map(({ x, y, r }, i) => {
-        return (
+      <PisoConForma e={e} piso={pisoDeZona(e)} />
+      {arboles.map(({ x, y, r }, i) =>
+        variante === "palmeras" ? (
           <g key={i} transform={`translate(${x} ${y})`} className="pnl-m-arbol">
+            <circle cx={0.12} cy={0.16} r={r * 0.8} className="pnl-m-sombra" />
+            <path d={palmera(r * 0.85)} className="pnl-m-arbol__copa" />
+          </g>
+        ) : (
+          <g key={i} transform={`translate(${x} ${y})`} className={`pnl-m-arbol${variante === "olivos" ? " pnl-m-arbol--olivo" : ""}`}>
             <circle cx={0.12} cy={0.16} r={r} className="pnl-m-sombra" />
-            <circle r={r} className="pnl-m-arbol__copa" />
+            <circle r={variante === "olivos" ? r * 0.8 : r} className="pnl-m-arbol__copa" />
             <circle cx={-r * 0.3} cy={-r * 0.3} r={r * 0.45} className="pnl-m-arbol__luz" />
           </g>
-        );
-      })}
-      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={0.2} className="pnl-m-zona__borde" />
+        ),
+      )}
+      <LucesZona e={e} />
+      <path d={caminoSvg(contorno)} className="pnl-m-zona__borde" />
     </g>
   );
+}
+
+/** Una palmera desde arriba: hojas en estrella. */
+function palmera(r: number) {
+  const hojas = 7;
+  let d = "";
+  for (let i = 0; i < hojas; i++) {
+    const a = (i / hojas) * Math.PI * 2;
+    const b = a + 0.32;
+    d += `M0 0L${(Math.cos(a) * r).toFixed(3)} ${(Math.sin(a) * r).toFixed(3)}L${(Math.cos(b) * r * 0.55).toFixed(3)} ${(Math.sin(b) * r * 0.55).toFixed(3)}Z`;
+  }
+  return d;
+}
+
+/** El piso de una zona o pieza con su forma (recorta el patrón con el contorno). */
+function PisoConForma({ e, piso }: { e: Elemento; piso: Piso }) {
+  const w = ancho(e);
+  const h = largo(e);
+  const { afuera, hueco } = contornoPieza(e);
+  const id = `pnlc-${e.id}`;
+  if (formaDe(e) === "rect") return <RellenoPiso piso={piso} x={-w / 2} y={-h / 2} w={w} h={h} rx={e.tipo === "zona" && e.clase === "exterior" ? 0.2 : undefined} />;
+  return (
+    <>
+      <clipPath id={id}>
+        <path d={caminoSvg(afuera) + (hueco ? caminoSvg(hueco) : "")} clipRule="evenodd" />
+      </clipPath>
+      <g clipPath={`url(#${id})`}>
+        <RellenoPiso piso={piso} x={-w / 2} y={-h / 2} w={w} h={h} />
+      </g>
+    </>
+  );
+}
+
+/** Guirnaldas en zigzag o faroles en el borde de una zona. */
+function LucesZona({ e }: { e: Elemento }) {
+  const w = ancho(e);
+  const h = largo(e);
+  if (!e.luces || e.luces === "ninguna") return null;
+  if (e.luces === "faroles") {
+    const borde = contornoPieza(e).afuera;
+    const puntos = puntosEnBorde(borde, 3);
+    return (
+      <g className="pnl-m-luces">
+        {puntos.map(([x, y], i) => (
+          <g key={i} transform={`translate(${x} ${y})`}>
+            <circle r={0.32} className="pnl-m-luz__halo" />
+            <rect x={-0.09} y={-0.09} width={0.18} height={0.18} className="pnl-m-luz__foco" />
+          </g>
+        ))}
+      </g>
+    );
+  }
+  // Guirnaldas: cruzan el lado corto en zigzag, cada 2,5 m.
+  const largoEnX = w >= h;
+  const L = largoEnX ? w : h;
+  const C = largoEnX ? h : w;
+  const tramos = Math.max(2, Math.round(L / 2.5));
+  const pts: [number, number][] = [];
+  for (let i = 0; i <= tramos; i++) {
+    const t = -L / 2 + 0.4 + ((L - 0.8) * i) / tramos;
+    const c = (i % 2 ? 1 : -1) * (C / 2 - 0.4);
+    pts.push(largoEnX ? [t, c] : [c, t]);
+  }
+  const focos: [number, number][] = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    for (let k = 0; k < 6; k++) {
+      const f = k / 6;
+      focos.push([pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]);
+    }
+  }
+  return (
+    <g className="pnl-m-luces">
+      <path d={`M${pts.map(([x, y]) => `${x} ${y}`).join("L")}`} className="pnl-m-luz__cable" />
+      {focos.map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r={0.07} className="pnl-m-luz__foco" />
+      ))}
+    </g>
+  );
+}
+
+/** Puntos repartidos sobre un borde cada `paso` metros. */
+export function puntosEnBorde(borde: [number, number][], paso: number) {
+  const l: [number, number][] = [];
+  let resto = 0;
+  for (let i = 0; i < borde.length; i++) {
+    const [x1, y1] = borde[i];
+    const [x2, y2] = borde[(i + 1) % borde.length];
+    const d = Math.hypot(x2 - x1, y2 - y1);
+    let t = resto;
+    while (t < d) {
+      l.push([x1 + ((x2 - x1) * t) / d, y1 + ((y2 - y1) * t) / d]);
+      t += paso;
+    }
+    resto = t - d;
+  }
+  return l;
 }
 
 function Galeria({ e }: { e: Elemento }) {
@@ -488,15 +592,153 @@ function Galeria({ e }: { e: Elemento }) {
   const largoEnX = w >= h;
   const L = largoEnX ? w : h;
   const vigas = Math.max(2, Math.floor(L / 0.8));
+  const techo = e.techo ?? "pergola";
+  const contorno = contornoPieza(e).afuera;
   return (
-    <g className="pnl-m-galeria">
-      <RellenoPiso piso={pisoDeZona(e)} x={-w / 2} y={-h / 2} w={w} h={h} />
-      {Array.from({ length: vigas + 1 }, (_, i) => {
+    <g className={`pnl-m-galeria pnl-m-galeria--${techo}`}>
+      <PisoConForma e={e} piso={pisoDeZona(e)} />
+      {techo === "cubierta" && <path d={caminoSvg(contorno)} className="pnl-m-galeria__techo" />}
+      {techo === "lona" &&
+        Array.from({ length: Math.max(1, Math.round(L / 4)) }, (_, i) => {
+          const n = Math.max(1, Math.round(L / 4));
+          const t0 = -L / 2 + (L / n) * i + 0.3;
+          const t1 = t0 + L / n - 0.6;
+          const c = (largoEnX ? h : w) / 2 - 0.3;
+          const p = (t: number, c2: number) => (largoEnX ? `${t} ${c2}` : `${c2} ${t}`);
+          return <path key={i} d={`M${p(t0, -c)}L${p(t1, -c * 0.4)}L${p((t0 + t1) / 2, c)}Z`} className="pnl-m-galeria__lona" />;
+        })}
+      {techo === "pergola" && formaDe(e) === "rect" && Array.from({ length: vigas + 1 }, (_, i) => {
         const t = -L / 2 + (L / vigas) * i;
         return largoEnX ? <line key={i} x1={t} x2={t} y1={-h / 2} y2={h / 2} className="pnl-m-viga" /> : <line key={i} y1={t} y2={t} x1={-w / 2} x2={w / 2} className="pnl-m-viga" />;
       })}
       {[-1, 1].flatMap((sx) => [-1, 1].map((sy) => <rect key={`${sx}${sy}`} x={sx * (w / 2 - 0.15) - 0.12} y={sy * (h / 2 - 0.15) - 0.12} width={0.24} height={0.24} className="pnl-m-poste" />))}
-      <rect x={-w / 2} y={-h / 2} width={w} height={h} className="pnl-m-zona__borde" />
+      <LucesZona e={e} />
+      <path d={caminoSvg(contorno)} className="pnl-m-zona__borde" />
+    </g>
+  );
+}
+
+/** Pileta: agua con el borde de piedra, con la forma elegida. */
+function Pileta({ e }: { e: Elemento }) {
+  const { afuera } = contornoPieza(e);
+  const w = ancho(e);
+  const h = largo(e);
+  // El agua: el mismo contorno, achicado 30 cm (el borde de piedra).
+  const k = Math.max(0.5, 1 - 0.6 / Math.min(w, h));
+  return (
+    <g className="pnl-m-pileta">
+      <path d={caminoSvg(afuera)} className="pnl-m-pileta__borde" />
+      <path d={caminoSvg(afuera.map(([x, y]) => [x * (1 - 0.6 / w), y * k]))} className="pnl-m-pileta__agua" />
+      <path d={caminoSvg(afuera.map(([x, y]) => [x * (1 - 0.6 / w) * 0.8, y * k * 0.8]))} className="pnl-m-pileta__reflejo" />
+    </g>
+  );
+}
+
+/** Cualquier pieza con forma que no es la rectangular de siempre. */
+function ConForma({ e }: { e: Elemento }) {
+  const { afuera, hueco } = contornoPieza(e);
+  const d = caminoSvg(afuera) + (hueco ? caminoSvg(hueco) : "");
+  if (e.clase === "pista") {
+    const piso: Piso = varianteDe(e) === "madera" ? "madera" : "damero";
+    return (
+      <g className={`pnl-m-pista pnl-m-pista--${varianteDe(e)}`}>
+        <PisoConForma e={e} piso={piso} />
+        <path d={d} className="pnl-m-forma__borde" />
+      </g>
+    );
+  }
+  return (
+    <g className={`pnl-m-forma pnl-m-forma--${e.clase}`}>
+      <path d={d} transform="translate(0.08 0.1)" className="pnl-m-sombra" fillRule="evenodd" />
+      <path d={d} className="pnl-m-forma__cuerpo" fillRule="evenodd" />
+      <path d={d} className="pnl-m-forma__borde" fillRule="evenodd" />
+    </g>
+  );
+}
+
+/* ── Decoración ───────────────────────────────────────────── */
+
+const COLORES_FLOR: Record<string, string[]> = {
+  rosas: ["#d98c97", "#e7aab2", "#c66f7e"],
+  blancas: ["#f6f3ec", "#ece6d8", "#ffffff"],
+  hortensias: ["#a9b7dc", "#c3b2dd", "#9fb4d6"],
+  lavanda: ["#9d86c4", "#b29fd3", "#8a74b6"],
+  girasoles: ["#efc443", "#e6b030", "#f3d061"],
+  silvestres: ["#e7a1a9", "#f0d067", "#a9b7dc", "#f6f3ec"],
+};
+
+function Flores({ e }: { e: Elemento }) {
+  const { afuera } = contornoPieza(e);
+  const colores = COLORES_FLOR[varianteDe(e)] ?? COLORES_FLOR.rosas;
+  const w = ancho(e);
+  const h = largo(e);
+  const n = Math.max(5, Math.min(60, Math.round(w * h * 14)));
+  const flores: [number, number, number][] = [];
+  for (let i = 0; i < n * 3 && flores.length < n; i++) {
+    const x = (semilla(e.id, i * 2) - 0.5) * w * 0.92;
+    const y = (semilla(e.id, i * 2 + 1) - 0.5) * h * 0.92;
+    if (dentro([x, y], afuera)) flores.push([x, y, i % colores.length]);
+  }
+  return (
+    <g className="pnl-m-flores">
+      <path d={caminoSvg(afuera)} className="pnl-m-flores__cantero" />
+      {flores.map(([x, y, c], i) => (
+        <circle key={i} cx={x} cy={y} r={0.085} style={{ fill: colores[c] }} className="pnl-m-flor" />
+      ))}
+    </g>
+  );
+}
+
+function Planta({ e }: { e: Elemento }) {
+  const r = Math.min(ancho(e), largo(e)) / 2;
+  const v = varianteDe(e);
+  return (
+    <g className={`pnl-m-planta pnl-m-planta--${v}`}>
+      <circle cx={0.08} cy={0.1} r={r * 0.9} className="pnl-m-sombra" />
+      {v === "palmera" ? (
+        <path d={palmera(r)} className="pnl-m-arbol__copa" />
+      ) : v === "cipres" ? (
+        <circle r={r * 0.55} className="pnl-m-arbol__copa" />
+      ) : (
+        <>
+          {(v === "topiario" || v === "maceta") && <circle r={r * 0.95} className="pnl-m-planta__maceta" />}
+          <circle r={v === "topiario" ? r * 0.7 : r * 0.85} className="pnl-m-arbol__copa" />
+          <circle cx={-r * 0.25} cy={-r * 0.25} r={r * 0.35} className="pnl-m-arbol__luz" />
+        </>
+      )}
+    </g>
+  );
+}
+
+function Luz({ e }: { e: Elemento }) {
+  const r = Math.min(ancho(e), largo(e)) / 2;
+  const v = varianteDe(e);
+  return (
+    <g className={`pnl-m-luz pnl-m-luz--${v}`}>
+      <circle r={r * 1.6} className="pnl-m-luz__halo" />
+      {v === "velas" ? (
+        [0, 1, 2, 3, 4].map((i) => <circle key={i} cx={Math.cos(i * 1.26) * r * 0.5} cy={Math.sin(i * 1.26) * r * 0.5} r={r * 0.18} className="pnl-m-luz__foco" />)
+      ) : (
+        <>
+          <rect x={-r * 0.55} y={-r * 0.55} width={r * 1.1} height={r * 1.1} rx={v === "antorcha" ? r : r * 0.15} className="pnl-m-luz__cuerpo" />
+          <circle r={r * 0.3} className="pnl-m-luz__foco" />
+        </>
+      )}
+    </g>
+  );
+}
+
+function Arco({ e }: { e: Elemento }) {
+  const w = ancho(e);
+  const h = largo(e);
+  const v = varianteDe(e);
+  return (
+    <g className={`pnl-m-arco pnl-m-arco--${v}`}>
+      <rect x={-w / 2} y={-0.12} width={w} height={0.24} rx={0.12} className="pnl-m-arco__viga" />
+      <circle cx={-w / 2 + 0.15} r={0.17} className="pnl-m-arco__pie" />
+      <circle cx={w / 2 - 0.15} r={0.17} className="pnl-m-arco__pie" />
+      {v !== "madera" &&
+        [-0.4, -0.15, 0.1, 0.35].map((t, i) => <circle key={i} cx={t * w} cy={(i % 2 ? 1 : -1) * Math.min(0.12, h * 0.2)} r={0.16} className="pnl-m-arco__flor" />)}
     </g>
   );
 }
@@ -505,6 +747,21 @@ function Galeria({ e }: { e: Elemento }) {
 
 export function Mueble({ e, n, frente }: { e: Elemento; n: number; frente: Frente }) {
   if (e.tipo === "mesa") return <Mesa e={e} n={n} />;
+  switch (e.clase) {
+    case "flores":
+      return <Flores e={e} />;
+    case "planta":
+      return <Planta e={e} />;
+    case "luz":
+      return <Luz e={e} />;
+    case "arco":
+      return <Arco e={e} />;
+    case "pileta":
+      return <Pileta e={e} />;
+  }
+  // Las de siempre tienen su dibujo detallado; con otra forma, el dibujo general.
+  if (e.tipo === "estructura" && formaDe(e) !== "rect") return <ConForma e={e} />;
+  if (e.clase === "pista" && varianteDe(e) !== "damero") return <ConForma e={e} />;
   switch (e.clase) {
     case "pista":
       return <Pista e={e} />;
