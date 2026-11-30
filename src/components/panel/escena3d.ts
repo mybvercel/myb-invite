@@ -3,7 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { contornoPieza, contornoSalon, dentro, ladoDe, ocupa, paredesConPuertas, puertasDe, terrenoDe, type Pt } from "@/panel/geometria";
 import { formaDe, pisoDeZona, varianteDe, type Elemento, type Piso, type Salon } from "@/panel/tipos";
 import { arbolesDe, puntosEnBorde, sillas } from "./Muebles";
-import { altoPuerta, armarPuerta } from "./puertas3d";
+import { altoPuerta, APERTURA, armarPuerta, type Puerta } from "./puertas3d";
 import { modelo, texturaReal } from "./recursos3d";
 
 /**
@@ -313,7 +313,8 @@ function materialPiso(tipo: Material3D, extra: THREE.MeshStandardMaterialParamet
       normalMap: real.normal,
       roughnessMap: real.rugosidad,
       normalScale: new THREE.Vector2(0.8, 0.8),
-      roughness: 1,
+      // Los mapas de Poly Haven son brillantes para un salón con sol bajo: sin esto, manchones de reflejo.
+      roughness: tipo === "marmol" ? 1.1 : 1.6,
       metalness: 0,
       ...(tipo === "afuera" ? { color: "#c7d3ba" } : {}),
       ...extra,
@@ -592,9 +593,11 @@ export type Escena = {
   ocultar: (id: string, si: boolean) => void;
   /** A qué altura está apoyada cada pieza (el salón está un escalón arriba). */
   alturas: Map<string, number>;
+  /** Las puertas de las entradas, para animarlas. */
+  puertas: Map<string, Puerta>;
 };
 
-type Ctx = { salon: Salon; op: Opciones; lote: Lote; focos: Foco[]; contorno: Pt[]; abierto: boolean };
+type Ctx = { salon: Salon; op: Opciones; lote: Lote; focos: Foco[]; contorno: Pt[]; abierto: boolean; puertas: Map<string, Puerta> };
 
 export function armarEscena(salon: Salon, op: Opciones): Escena {
   const grupo = new THREE.Group();
@@ -766,7 +769,8 @@ export function armarEscena(salon: Salon, op: Opciones): Escena {
   for (let x = 3; x < salon.ancho; x += 6) for (let z = 3; z < salon.largo; z += 6) if (dentro([x, z], contorno)) focos.push({ x, y: altoLuz - 0.4, z, peso: luces === "velas" ? 0.6 : 1 });
 
   /* Cada pieza en su lugar, con una caja invisible para poder tocarla. */
-  const ctx: Ctx = { salon, op, lote, focos, contorno, abierto };
+  const puertas = new Map<string, Puerta>();
+  const ctx: Ctx = { salon, op, lote, focos, contorno, abierto, puertas };
   const golpes = new THREE.Group();
   const alturas = new Map<string, number>();
   const invisible = new THREE.MeshBasicMaterial({ visible: false });
@@ -793,7 +797,7 @@ export function armarEscena(salon: Salon, op: Opciones): Escena {
       if (o.userData.id === id && o.parent !== golpes) o.visible = !si;
     });
   };
-  return { grupo, paredes, techo: objTecho, focos, caja: { x0: t.x0, z0: t.y0, x1: t.x1, z1: t.y1 }, golpes, ocultar, alturas };
+  return { grupo, paredes, techo: objTecho, focos, caja: { x0: t.x0, z0: t.y0, x1: t.x1, z1: t.y1 }, golpes, ocultar, alturas, puertas };
 }
 
 /**
@@ -803,7 +807,7 @@ export function armarEscena(salon: Salon, op: Opciones): Escena {
 export function armarSuelta(salon: Salon, e: Elemento, op: Opciones, y0?: number) {
   const grupo = new THREE.Group();
   const lote = new Lote();
-  const ctx: Ctx = { salon, op, lote, focos: [], contorno: contornoSalon(salon), abierto: (salon.techo ?? "cerrado") === "abierto" };
+  const ctx: Ctx = { salon, op, lote, focos: [], contorno: contornoSalon(salon), abierto: (salon.techo ?? "cerrado") === "abierto", puertas: new Map() };
   armarPieza(ctx, grupo, e, y0);
   lote.armar(grupo);
   return grupo;
@@ -1028,8 +1032,11 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
       const lado = new THREE.Vector3(0, 0, 0.8).applyMatrix4(base);
       const puerta = armarPuerta(v, L, dentro([lado.x, lado.z], contorno) ? -1 : 1);
       if (puerta) {
-        puerta.traverse((o) => (o.userData.id = e.id));
-        g.add(puerta);
+        puerta.grupo.traverse((o) => (o.userData.id = e.id));
+        g.add(puerta.grupo);
+        // Como quedó elegida: cerrada, entreabierta o abierta (con su forma, si es telón).
+        puerta.abrir(APERTURA[e.estado ?? "cerrada"] ?? 0, e.animacion ?? (puerta.cortina ? "costados" : "gala"));
+        ctx.puertas.set(e.id, puerta);
       }
       // Felpudo y dos topiarios a los lados, del lado de afuera.
       g.add(caja(Math.max(w, d) * 0.8, 0.02, 0.6, mate("#6b5d4f", { roughness: 1 }), 0, 0, 0));

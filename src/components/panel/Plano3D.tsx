@@ -3,16 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { Sky } from "three/addons/objects/Sky.js";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { ocupa } from "@/panel/geometria";
+import { contornoSalon, dentro, ocupa } from "@/panel/geometria";
 import { encerrar } from "@/panel/logica";
 import type { Clase, Elemento, Salon } from "@/panel/tipos";
 import { ALTO_PARED, armarEscena, armarSuelta, liberarTexturas, necesarios, type Escena } from "./escena3d";
+import { APERTURA, curva, DURACION } from "./puertas3d";
 import { cargar } from "./recursos3d";
 
 /**
@@ -35,6 +35,8 @@ type Props = {
   onMover?: (e: Elemento) => void;
   /** Una pieza de la paleta soltada sobre el 3D, en metros del plano. */
   onSoltar?: (clase: Clase, x: number, y: number) => void;
+  /** Ver una puerta abrirse: la cámara va frente a ella y se reproduce su animación. */
+  reproducir?: { id: string; n: number } | null;
 };
 type Camara = "perspectiva" | "arriba";
 type Momento = "dia" | "atardecer" | "noche";
@@ -103,7 +105,7 @@ type Motor = {
   dibujar: () => void;
 };
 
-export function Plano3D({ salon, ocupacion, seleccion, onSeleccionar, onMover, onSoltar }: Props) {
+export function Plano3D({ salon, ocupacion, seleccion, onSeleccionar, onMover, onSoltar, reproducir }: Props) {
   const caja = useRef<HTMLDivElement>(null);
   const motor = useRef<Motor | null>(null);
   const [camara, setCamara] = useState<Camara>("perspectiva");
@@ -203,11 +205,16 @@ export function Plano3D({ salon, ocupacion, seleccion, onSeleccionar, onMover, o
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
 
-    // Reflejos: un estudio neutro (el cielo de verdad es tan fuerte que quema todo).
+    // Reflejos: un cielo suave (arriba celeste, horizonte cálido, suelo oscuro) sin focos duros.
+    // Un estudio con paneles de luz se refleja en el piso como manchones blancos al mirar rasante.
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const estudio = new RoomEnvironment();
-    const env = pmrem.fromScene(estudio, 0.04).texture;
-    estudio.dispose();
+    const cupula = cielosuave();
+    const env = pmrem.fromScene(cupula, 0.04).texture;
+    cupula.traverse((o) => {
+      const mm = o as THREE.Mesh;
+      mm.geometry?.dispose();
+      (mm.material as THREE.Material | undefined)?.dispose();
+    });
     pmrem.dispose();
     escena.environment = env;
 
@@ -428,6 +435,49 @@ export function Plano3D({ salon, ocupacion, seleccion, onSeleccionar, onMover, o
     };
   }, [salon, ocupacion, bajados]);
 
+  /* Ver la apertura: la cámara vuela frente a la puerta (del lado del salón), se abre, espera y vuelve a como estaba. */
+  useEffect(() => {
+    const m = motor.current;
+    if (!m || !reproducir) return;
+    const e = vivo.current.salon.elementos.find((x) => x.id === reproducir.id);
+    if (!e) return;
+    const puerta = () => m.armado?.puertas.get(e.id);
+    const cortina = !!puerta()?.cortina;
+    const modo = e.animacion ?? (cortina ? "costados" : "gala");
+    const dur = DURACION[modo] ?? 3.4;
+    const desde = APERTURA[e.estado ?? "cerrada"] ?? 0;
+    const hasta = desde > 0.99 ? 0 : 1;
+    const centro = new THREE.Vector3(e.x, 1.45, e.y);
+    const normal = e.giro ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+    if (!dentro([e.x + normal.x * 1.5, e.y + normal.z * 1.5], contornoSalon(vivo.current.salon))) normal.negate();
+    const destino = centro.clone().addScaledVector(normal, 5.4).add(new THREE.Vector3(normal.z * 0.7, 0.35, normal.x * 0.7));
+    const camIni = m.camara.position.clone();
+    const tarIni = m.controles.target.clone();
+    const vuelo = 1.2;
+    const espera = 1.8;
+    const vuelta = 1.3;
+    const t0 = performance.now();
+    let cuadro = 0;
+    const paso = () => {
+      const s = (performance.now() - t0) / 1000;
+      const kv = curva("gala", s / vuelo);
+      m.camara.position.lerpVectors(camIni, destino, kv);
+      m.controles.target.lerpVectors(tarIni, centro, kv);
+      const p = puerta();
+      const sa = s - vuelo - 0.25;
+      if (p && sa > 0 && sa <= dur) p.abrir(desde + (hasta - desde) * curva(modo, sa / dur), modo);
+      const sv = sa - dur - espera;
+      if (p && sv > 0) p.abrir(hasta + (desde - hasta) * curva("gala", sv / vuelta), modo);
+      m.controles.update();
+      m.dibujar();
+      if (sv < vuelta) cuadro = requestAnimationFrame(paso);
+    };
+    cuadro = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(cuadro);
+    // Sólo cuando llega un pedido nuevo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reproducir?.n]);
+
   /* La pieza elegida: un marco en el piso del color del panel. */
   useEffect(() => {
     const m = motor.current;
@@ -534,6 +584,25 @@ export function Plano3D({ salon, ocupacion, seleccion, onSeleccionar, onMover, o
   );
 }
 
+/** Escena de entorno para los reflejos: una cúpula con degradé, sin puntos calientes. */
+function cielosuave() {
+  const escena = new THREE.Scene();
+  const geo = new THREE.SphereGeometry(10, 48, 24);
+  const colores: number[] = [];
+  const p = geo.getAttribute("position");
+  const arriba = new THREE.Color(0.75, 0.82, 0.95);
+  const horizonte = new THREE.Color(1.15, 1.05, 0.92);
+  const suelo = new THREE.Color(0.32, 0.29, 0.25);
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i) / 10;
+    const c = y >= 0 ? horizonte.clone().lerp(arriba, Math.pow(y, 0.6)) : horizonte.clone().lerp(suelo, Math.min(1, -y * 4));
+    colores.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colores, 3));
+  escena.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  return escena;
+}
+
 /* ── Lo que cambia sin rearmar ─────────────────────────────────── */
 
 function terrenoCaja(s: Salon) {
@@ -637,7 +706,7 @@ function aplicarMomento(m: Motor, p: Prefs) {
     for (const mat of Array.isArray(mats) ? mats : mats ? [mats] : []) {
       const b = (mat as THREE.MeshStandardMaterial).userData?.brillo;
       if (typeof b === "number") (mat as THREE.MeshStandardMaterial).emissiveIntensity = b * k.luz;
-      if (mat.userData?.haz) mat.opacity = k.luz >= 1 ? 0.045 * k.luz : 0;
+      if (mat.userData?.haz) mat.opacity = k.luz >= 1 ? 0.018 * k.luz : 0;
     }
   });
 
@@ -662,8 +731,9 @@ function aplicarMomento(m: Motor, p: Prefs) {
   m.luces.forEach((l, i) => {
     const f = elegidos[i];
     // Las luces bajas (fogonero, faroles en el piso) alumbran menos: si no, queman el piso de al lado.
-    l.intensity = f ? (noche ? 16 : 7) * (0.6 + f.peso * 0.6) * Math.min(1, Math.max(0.25, f.y / 2.6)) : 0;
-    if (f) l.position.set(f.x, f.y, f.z);
+    l.intensity = f ? (noche ? 16 : 4) * (0.6 + f.peso * 0.6) * Math.min(1, Math.max(0.25, f.y / 2.6)) : 0;
+    // La fuente nunca pegada al piso (si no, un charco quemado al lado): alumbra desde 2,4 m o más.
+    if (f) l.position.set(f.x, Math.max(f.y, 2.4), f.z);
   });
 
   m.bloom.strength = k.bloom;

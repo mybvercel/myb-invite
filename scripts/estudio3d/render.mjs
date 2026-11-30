@@ -17,6 +17,10 @@ const raiz = join(aqui, "..", "..");
 const familia = process.argv[2] ?? "puertas";
 const ids = process.argv[3] && !process.argv[3].startsWith("--") ? process.argv[3] : "";
 const atras = process.argv.includes("--atras");
+// --t=0.5 y --modo=sube: ver puertas a medio abrir (sólo hoja de contacto, no pisa miniaturas).
+const tArg = process.argv.find((a) => a.startsWith("--t="))?.slice(4);
+const modoArg = process.argv.find((a) => a.startsWith("--modo="))?.slice(7);
+const soloHoja = atras || tArg !== undefined;
 const dist = join(aqui, "salida");
 mkdirSync(dist, { recursive: true });
 
@@ -49,15 +53,16 @@ ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)
 const cmd = (method, params = {}) => new Promise((r) => { const id = ++n; pend.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
 const js = async (e) => (await cmd("Runtime.evaluate", { expression: e, returnByValue: true, awaitPromise: true })).result?.result?.value;
 await cmd("Emulation.setDeviceMetricsOverride", { width: 1500, height: 1000, deviceScaleFactor: 1, mobile: false });
-await cmd("Page.navigate", { url: `http://localhost:8799/index.html?${ids ? "ids=" + ids : ""}${atras ? "&lado=atras" : ""}` });
+await cmd("Page.navigate", { url: `http://localhost:8799/index.html?${ids ? "ids=" + ids : ""}${atras ? "&lado=atras" : ""}${tArg ? "&t=" + tArg : ""}${modoArg ? "&modo=" + modoArg : ""}` });
 for (let i = 0; i < 180; i++) { if ((await js("document.title")) === "listo") break; await dormir(1000); }
 const fotos = await js("window.__fotos");
 const salida = join(raiz, "public", "salon3d", familia);
 mkdirSync(salida, { recursive: true });
-if (!atras) for (const [id, url] of Object.entries(fotos)) writeFileSync(join(salida, `${id}.webp`), Buffer.from(url.split(",")[1], "base64"));
+if (!soloHoja) for (const [id, url] of Object.entries(fotos)) writeFileSync(join(salida, `${id}.webp`), Buffer.from(url.split(",")[1], "base64"));
 const hoja = await cmd("Page.captureScreenshot", { format: "png", captureBeyondViewport: true });
-writeFileSync(join(dist, `hoja-${familia}${atras ? "-atras" : ""}.png`), Buffer.from(hoja.result.data, "base64"));
-console.log(`${Object.keys(fotos).length} renders → ${atras ? "(sólo hoja de contacto)" : salida} · hoja: ${join(dist, `hoja-${familia}.png`)}`);
+const sufijo = `${atras ? "-atras" : ""}${tArg ? "-t" + tArg : ""}${modoArg ? "-" + modoArg : ""}`;
+writeFileSync(join(dist, `hoja-${familia}${sufijo}.png`), Buffer.from(hoja.result.data, "base64"));
+console.log(`${Object.keys(fotos).length} renders → ${soloHoja ? "(sólo hoja de contacto)" : salida} · hoja: ${join(dist, `hoja-${familia}${sufijo}.png`)}`);
 ws.close();
 proc.kill();
 srv.close();

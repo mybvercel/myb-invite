@@ -31,6 +31,9 @@ import {
   LUCES_ZONA,
   MANTELES,
   NOMBRE_FORMA,
+  ANIMACIONES_PUERTA,
+  ANIMACIONES_TELON,
+  ESTADOS_PUERTA,
   PISOS,
   PUERTAS,
   pisoDeZona,
@@ -134,6 +137,8 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
   const [conMedidas, setConMedidas] = useState(false);
   /** Siempre arranca en 2D: el 3D se carga sólo si lo piden. */
   const [vista, setVista] = useState<"2d" | "3d">("2d");
+  /** Pedido de ver una puerta abrirse en 3D (n cambia en cada pedido). */
+  const [reproducir, setReproducir] = useState<{ id: string; n: number } | null>(null);
   /** La pieza de la paleta que se está mirando en 3D (pasando el mouse o manteniendo el dedo). */
   const [previa, setPrevia] = useState<{ clase: Clase; ancla: DOMRect } | null>(null);
   const conPrevia = vista === "3d" ? (clase: Clase | null, el?: HTMLElement) => setPrevia(clase && el ? { clase, ancla: el.getBoundingClientRect() } : null) : undefined;
@@ -595,6 +600,7 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
               }}
               onMover={(e) => ponerElementos([e], `mover:${e.id}`)}
               onSoltar={(clase, x, y) => agregar(clase, { x, y })}
+              reproducir={reproducir}
             />
           ) : (
           <div className="pnl-salon__marco">
@@ -732,6 +738,25 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
             {elegido.clase === "entrada" && (
               <SelectorPuertas valor={varianteDe(elegido)} onElegir={(id) => editar({ variante: id, ...(PUERTAS.find((p) => p.id === id) ? { ancho: PUERTAS.find((p) => p.id === id)!.ancho, largo: 0.6 } : {}) }, "variante")} />
             )}
+            {elegido.clase === "entrada" && varianteDe(elegido) !== "abierta" && (() => {
+              const telon = varianteDe(elegido) === "cortinado";
+              return (
+                <div className="pnl-puertas__estado">
+                  <Elegir rotulo={telon ? "Cómo queda el telón" : "Cómo queda"} valor={elegido.estado ?? "cerrada"} opciones={telon ? ESTADOS_PUERTA.map((e) => ({ ...e, nombre: e.id === "cerrada" ? "Cerrado" : e.id === "entreabierta" ? "Entreabierto" : "Abierto" })) : ESTADOS_PUERTA} onCambiar={(v) => editar({ estado: v }, "estado")} />
+                  <Elegir rotulo="Animación" valor={elegido.animacion ?? (telon ? "costados" : "gala")} opciones={telon ? ANIMACIONES_TELON : ANIMACIONES_PUERTA} onCambiar={(v) => editar({ animacion: v }, "animacion")} />
+                  <button
+                    className="pnl-btn pnl-btn--lleno pnl-puertas__ver"
+                    onClick={() => {
+                      setVista("3d");
+                      setReproducir({ id: elegido.id, n: Date.now() });
+                    }}
+                  >
+                    <svg viewBox="0 0 20 20" aria-hidden className="pnl-ico"><path d="M7 5l8 5-8 5z" /></svg>
+                    Ver la apertura en 3D
+                  </button>
+                </div>
+              );
+            })()}
             {VARIANTES[elegido.clase] && elegido.clase !== "entrada" && (
               <Elegir rotulo={elegido.clase === "exterior" ? "Árboles" : "Tipo"} valor={varianteDe(elegido)} opciones={VARIANTES[elegido.clase]!} onCambiar={(v) => editar({ variante: v }, "variante")} />
             )}

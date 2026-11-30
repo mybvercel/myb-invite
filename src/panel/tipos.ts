@@ -183,7 +183,7 @@ export const PUERTAS: FichaPuerta[] = [
   { id: "dorada-palacio", nombre: "Dorada de palacio", grupo: "doble", ancho: 2.2, eventos: ["xv", "casamiento"] },
   { id: "hierro-vidrio", nombre: "Hierro forjado y vidrio", grupo: "doble", ancho: 2, eventos: ["casamiento"] },
   { id: "vitral-clasico", nombre: "Con vitral clásico", grupo: "doble", ancho: 2, eventos: ["casamiento", "barmitzva"] },
-  { id: "vitral-estrella", nombre: "Vitral con estrella de David", grupo: "doble", ancho: 2, eventos: ["barmitzva"] },
+  { id: "vitral-azul", nombre: "Vitral azul y dorado", grupo: "doble", ancho: 2, eventos: ["barmitzva", "casamiento"] },
   { id: "arco-madera", nombre: "Arco de madera con abanico", grupo: "arco", ancho: 2, eventos: ["casamiento", "barmitzva"] },
   { id: "arco-hierro", nombre: "Portón de hierro en arco", grupo: "arco", ancho: 2.2, eventos: ["casamiento"] },
   { id: "princesa", nombre: "Princesa rosa y dorada", grupo: "arco", ancho: 2, eventos: ["xv"] },
@@ -274,6 +274,24 @@ export const VARIANTES: Partial<Record<Clase, { id: string; nombre: string }[]>>
 export const varianteDe = (e: { clase: Clase; variante?: string }) => e.variante ?? VARIANTES[e.clase]?.[0]?.id ?? "";
 export const formaDe = (e: { clase: Clase; forma?: FormaPieza }): FormaPieza => e.forma ?? FORMAS_DE[e.clase]?.[0] ?? "rect";
 
+/** Cómo queda la puerta en el plano, y cómo se anima al verla abrirse. */
+export type EstadoPuerta = "cerrada" | "entreabierta" | "abierta";
+export const ESTADOS_PUERTA: { id: EstadoPuerta; nombre: string }[] = [
+  { id: "cerrada", nombre: "Cerrada" },
+  { id: "entreabierta", nombre: "Entreabierta" },
+  { id: "abierta", nombre: "Abierta de par en par" },
+];
+export const ANIMACIONES_PUERTA: { id: string; nombre: string }[] = [
+  { id: "gala", nombre: "Apertura de gala (juntas)" },
+  { id: "una", nombre: "Una hoja por vez" },
+  { id: "lenta", nombre: "Lenta y dramática" },
+  { id: "rapida", nombre: "Rápida" },
+];
+export const ANIMACIONES_TELON: { id: string; nombre: string }[] = [
+  { id: "costados", nombre: "Telón que se abre a los costados" },
+  { id: "sube", nombre: "Telón que sube" },
+];
+
 export type LucesZona = "ninguna" | "guirnaldas" | "faroles";
 export const LUCES_ZONA: { id: LucesZona; nombre: string }[] = [
   { id: "ninguna", nombre: "Sin luces" },
@@ -321,6 +339,9 @@ export type Elemento = {
   luces?: LucesZona;
   /** Sólo galerías: qué la cubre. */
   techo?: TechoGaleria;
+  /** Sólo entradas con puerta: cómo queda y cómo se anima. */
+  estado?: EstadoPuerta;
+  animacion?: string;
 };
 
 /* ── Pisos ─────────────────────────────────────────────────────

@@ -357,7 +357,7 @@ export function terciopelo(color: string) {
 
 /* ── Vitrales ─────────────────────────────────────────────────── */
 
-export type Vitral = "clasico" | "estrella" | "rosa";
+export type Vitral = "clasico" | "azul" | "rosa";
 
 /** Vitral: vidrios de color con su plomo; brilla de noche con la luz de adentro. */
 export function vitral(tipo: Vitral, proporcion = 0.6) {
@@ -373,7 +373,7 @@ export function vitral(tipo: Vitral, proporcion = 0.6) {
   const azar = generador(tipo.length * 97);
   const paleta: Record<Vitral, string[]> = {
     clasico: ["#c8902f", "#e2b65a", "#5f7f3c", "#a63b2a", "#e9d9a8", "#3b6a8a"],
-    estrella: ["#1f4f9a", "#2e6bc4", "#d8b44a", "#f1e6c2", "#5b8fd6", "#16386f"],
+    azul: ["#1f4f9a", "#2e6bc4", "#d8b44a", "#f1e6c2", "#5b8fd6", "#16386f"],
     rosa: ["#d98a9e", "#f0c4cf", "#7fa36a", "#e9d9a8", "#c25d7a", "#b9a3d6"],
   };
   const col = paleta[tipo];
@@ -383,7 +383,7 @@ export function vitral(tipo: Vitral, proporcion = 0.6) {
     for (let i = -1; i < W / paso + 1; i++) {
       const cx = i * paso + (j % 2 ? paso / 2 : 0);
       const cy = j * (paso / 2);
-      x.fillStyle = col[Math.floor(azar() * 3) + (tipo === "estrella" ? 0 : 1)];
+      x.fillStyle = col[Math.floor(azar() * 3) + (tipo === "azul" ? 0 : 1)];
       x.beginPath();
       x.moveTo(cx, cy - paso / 2);
       x.lineTo(cx + paso / 2, cy);
@@ -425,28 +425,34 @@ export function vitral(tipo: Vitral, proporcion = 0.6) {
   x.fill();
   x.lineWidth = 5;
   x.stroke();
-  if (tipo === "estrella") {
-    // Estrella de David: dos triángulos entrelazados, en dorado sobre azul.
+  if (tipo === "azul") {
+    // Medallón geométrico: anillos y rayos en dorado sobre azul, sin símbolos.
     x.fillStyle = col[0];
     x.beginPath();
     x.arc(mx, my, r - 8, 0, Math.PI * 2);
     x.fill();
     x.strokeStyle = col[2];
-    x.lineWidth = 9;
-    for (const giro of [0, Math.PI]) {
+    for (const [rr, ancho] of [[0.78, 6], [0.5, 4]] as const) {
+      x.lineWidth = ancho;
       x.beginPath();
-      for (let k = 0; k < 3; k++) {
-        const a = giro - Math.PI / 2 + (k * 2 * Math.PI) / 3;
-        const px = mx + Math.cos(a) * r * 0.72;
-        const py = my + Math.sin(a) * r * 0.72;
-        if (k) x.lineTo(px, py);
-        else x.moveTo(px, py);
-      }
-      x.closePath();
+      x.arc(mx, my, r * rr, 0, Math.PI * 2);
       x.stroke();
     }
+    x.lineWidth = 4;
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      x.beginPath();
+      x.moveTo(mx + Math.cos(a) * r * 0.5, my + Math.sin(a) * r * 0.5);
+      x.lineTo(mx + Math.cos(a) * r * 0.78, my + Math.sin(a) * r * 0.78);
+      x.stroke();
+    }
+    x.fillStyle = col[3];
+    x.beginPath();
+    x.arc(mx, my, r * 0.22, 0, Math.PI * 2);
+    x.fill();
     x.strokeStyle = "#2b2622";
-    x.lineWidth = 2;
+    x.lineWidth = 3;
+    x.stroke();
   } else {
     // Flor de pétalos (clásico: ámbar; rosa: rosado).
     for (let k = 0; k < 8; k++) {

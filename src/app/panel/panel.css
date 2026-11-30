@@ -1080,3 +1080,6 @@ body:has(.pnl--base-noche) { background: #111413; }
 .pnl .pnl-puertas__opcion[aria-checked="true"] { border-color: var(--marca); box-shadow: 0 0 0 2px var(--marca-media); color: var(--tinta); font-weight: 600; }
 .pnl-puertas__foto { display: block; width: 100%; aspect-ratio: 9 / 11; object-fit: cover; border-radius: calc(var(--radio) - 2px); background: #ebe6df; }
 .pnl-puertas__opcion--vacia .pnl-puertas__foto { background: repeating-linear-gradient(45deg, transparent 0 6px, var(--linea) 6px 7px), #f3f0eb; border: 1px dashed var(--linea-2); }
+.pnl-puertas__estado { display: grid; gap: 0.6rem; margin-bottom: 0.75rem; }
+.pnl .pnl-puertas__ver { justify-content: center; gap: 0.45rem; }
+.pnl-puertas__ver .pnl-ico { width: 0.9rem; height: 0.9rem; fill: currentColor; }

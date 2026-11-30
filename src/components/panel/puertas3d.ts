@@ -29,7 +29,7 @@ export const ALTO_PUERTA: Record<string, number> = {
   "dorada-palacio": 2.9,
   "hierro-vidrio": 2.7,
   "vitral-clasico": 2.7,
-  "vitral-estrella": 2.7,
+  "vitral-azul": 2.7,
   "arco-madera": 2.95,
   "arco-hierro": 2.95,
   princesa: 2.95,
@@ -381,29 +381,51 @@ function barrote(h: number, mat: THREE.Material, x: number, y: number, z: number
 
 /* ── Las puertas ──────────────────────────────────────────────── */
 
-type Contexto = { A: number; H: number; afuera: number; pared: THREE.Material };
+/**
+ * Lo que se mueve de una puerta. `abrir(t)` la deja entre cerrada (0) y
+ * abierta (1); `orden` sirve para abrir "una hoja por vez".
+ */
+type Movil = { abrir: (t: number, modo: string) => void; orden: number };
 
-/** Dos hojas iguales que se encuentran en el medio. */
-function doble(c: Contexto, o: Hoja, alto = c.H - 0.04, ancho = c.A - 0.08) {
+type Contexto = { A: number; H: number; afuera: number; pared: THREE.Material; moviles: Movil[] };
+
+/**
+ * Cuelga una hoja de su eje: gira hacia adentro del salón. `lado` = 1 si el
+ * eje está a la derecha de la hoja. `eje` es la distancia del centro de la
+ * hoja al eje (w/2 en las de bisagra; menos en las pivotantes).
+ */
+function batiente(c: Contexto, hojaObj: THREE.Object3D, xCentro: number, w: number, lado: number, orden: number, angulo = 1.66, eje = w / 2) {
+  const piv = new THREE.Group();
+  piv.position.x = xCentro + lado * eje;
+  hojaObj.position.x = -lado * eje;
+  piv.add(hojaObj);
+  const max = -c.afuera * lado * angulo;
+  c.moviles.push({ orden, abrir: (t) => (piv.rotation.y = max * t) });
+  return piv;
+}
+
+/** Dos hojas iguales que se encuentran en el medio. `extra` decora cada hoja (en sus coordenadas). */
+function doble(c: Contexto, o: Hoja, alto = c.H - 0.04, ancho = c.A - 0.08, extra?: (hoja: THREE.Group, w: number, h: number, sx: number) => void) {
   const g = new THREE.Group();
   const w = ancho / 2 - 0.003;
   for (const sx of [-1, 1]) {
     const h = hoja(o, w, alto, sx);
-    h.position.x = sx * (w / 2 + 0.003);
-    g.add(h);
+    if (sx > 0) tapajuntas(h, o.base, alto, -w / 2 - 0.003);
+    extra?.(h, w, alto, sx);
+    g.add(batiente(c, h, sx * (w / 2 + 0.003), w, sx, sx > 0 ? 0 : 1));
   }
-  tapajuntas(g, o.base, alto);
   return g;
 }
 
-/** El tapajuntas: la varilla que tapa la luz entre las dos hojas de una puerta doble. */
-function tapajuntas(g: THREE.Group, mat: THREE.Material, alto: number) {
-  for (const lado of [1, -1]) g.add(tabla(0.032, alto - 0.01, 0.012, mat, 0, alto / 2, lado * (E / 2 + 0.005), 0.005));
+/** El tapajuntas: la varilla que tapa la luz entre las dos hojas (va pegada a una de ellas). */
+function tapajuntas(g: THREE.Group, mat: THREE.Material, alto: number, x = 0) {
+  for (const lado of [1, -1]) g.add(tabla(0.032, alto - 0.01, 0.012, mat, x, alto / 2, lado * (E / 2 + 0.005), 0.005));
 }
 
 function simple(c: Contexto, o: Hoja, alto = c.H - 0.04) {
   const g = new THREE.Group();
-  g.add(hoja(o, c.A - 0.08, alto, -1));
+  const w = c.A - 0.08;
+  g.add(batiente(c, hoja(o, w, alto, -1), 0, w, -1, 0));
   return g;
 }
 
@@ -434,12 +456,14 @@ const DISENOS: Record<string, (c: Contexto) => THREE.Group> = {
     const acero = metal("acero");
     const w = c.A - 0.06;
     const h = c.H - 0.03;
+    const hj = new THREE.Group();
     const v = tabla(w, h, 0.012, vidrio("claro"), 0, h / 2, 0, 0.003);
     v.castShadow = false;
-    g.add(v);
-    // Herrajes de vidrio templado: zapatas arriba y abajo y un tirador largo.
-    for (const y of [0.04, h - 0.04]) g.add(tabla(0.2, 0.08, 0.04, acero, -w / 2 + 0.12, y, 0, 0.006));
-    herrajes(g, "tirador", "acero", w, 1.05, -1, 1.2);
+    hj.add(v);
+    // Herrajes de vidrio templado: zapatas arriba y abajo (en el eje) y un tirador largo.
+    for (const y of [0.04, h - 0.04]) hj.add(tabla(0.2, 0.08, 0.04, acero, -w / 2 + 0.12, y, 0, 0.006));
+    herrajes(hj, "tirador", "acero", w, 1.05, -1, 1.2);
+    g.add(batiente(c, hj, 0, w, -1, 0, 1.45, w / 2 - 0.12));
     for (const sx of [-1, 1]) g.add(tabla(0.03, c.H, PARED + 0.02, acero, sx * (c.A / 2 - 0.015), c.H / 2, 0, 0.004));
     g.add(tabla(c.A, 0.03, PARED + 0.02, acero, 0, c.H - 0.015, 0, 0.004));
     return g;
@@ -468,16 +492,16 @@ const DISENOS: Record<string, (c: Contexto) => THREE.Group> = {
     const g = new THREE.Group();
     const tela = terciopelo("#5c1a2a");
     const laton = metal("laton");
-    const ancho = c.A - 0.08;
-    const w = ancho / 2 - 0.003;
+    const laca = pintura("#2a1218", "laca");
+    const w = (c.A - 0.08) / 2 - 0.003;
     const h = c.H - 0.04;
-    const botones: THREE.Matrix4[] = [];
-    const tachas: THREE.Matrix4[] = [];
     for (const sx of [-1, 1]) {
-      const hx = sx * (w / 2 + 0.003);
-      g.add(tabla(w, h, E * 0.7, pintura("#2a1218", "laca"), hx, h / 2, 0, 0.01));
+      const hj = new THREE.Group();
+      const botones: THREE.Matrix4[] = [];
+      const tachas: THREE.Matrix4[] = [];
+      hj.add(tabla(w, h, E * 0.7, laca, 0, h / 2, 0, 0.01));
       for (const lado of [1, -1]) {
-        g.add(capitone(w - 0.08, h - 0.08, tela, hx, h / 2, lado * (E * 0.35), lado, botones));
+        hj.add(capitone(w - 0.08, h - 0.08, tela, 0, h / 2, lado * (E * 0.35), lado, botones));
         // Tachas de bronce en todo el borde.
         const borde = (w - 0.05) * 2 + (h - 0.05) * 2;
         for (let d = 0; d < borde; d += 0.035) {
@@ -487,18 +511,16 @@ const DISENOS: Record<string, (c: Contexto) => THREE.Group> = {
           else if (d < w - 0.05 + h - 0.05) [px, py] = [w / 2 - 0.025, 0.025 + (d - (w - 0.05))];
           else if (d < 2 * (w - 0.05) + h - 0.05) [px, py] = [w / 2 - 0.025 - (d - (w - 0.05) - (h - 0.05)), h - 0.025];
           else [px, py] = [-w / 2 + 0.025, h - 0.025 - (d - 2 * (w - 0.05) - (h - 0.05))];
-          tachas.push(new THREE.Matrix4().makeTranslation(hx + px, py, lado * (E * 0.35 + 0.004)));
+          tachas.push(new THREE.Matrix4().makeTranslation(px, py, lado * (E * 0.35 + 0.004)));
         }
       }
-      const sub = new THREE.Group();
-      herrajes(sub, "tirador", "laton", w, 1.05, sx, 0.8);
-      sub.position.x = hx;
-      g.add(sub);
+      hj.add(instancias(new THREE.SphereGeometry(0.014, 10, 8), tela, botones));
+      hj.add(instancias(new THREE.SphereGeometry(0.0075, 10, 6), laton, tachas));
+      herrajes(hj, "tirador", "laton", w, 1.05, sx, 0.8);
+      if (sx > 0) tapajuntas(hj, laca, h, -w / 2 - 0.003);
+      g.add(batiente(c, hj, sx * (w / 2 + 0.003), w, sx, sx > 0 ? 0 : 1));
     }
-    tapajuntas(g, pintura("#2a1218", "laca"), h);
-    g.add(instancias(new THREE.SphereGeometry(0.014, 10, 8), tela, botones));
-    g.add(instancias(new THREE.SphereGeometry(0.0075, 10, 6), laton, tachas));
-    g.add(marco(c.A, c.H, { mat: pintura("#2a1218", "laca"), cornisa: laton }));
+    g.add(marco(c.A, c.H, { mat: laca, cornisa: laton }));
     return g;
   },
   "laca-negra": (c) => {
@@ -508,15 +530,13 @@ const DISENOS: Record<string, (c: Contexto) => THREE.Group> = {
     const w = (c.A - 0.08) / 2 - 0.003;
     const h = c.H - 0.04;
     for (const sx of [-1, 1]) {
-      const hx = sx * (w / 2 + 0.003);
-      g.add(tabla(w, h, E, laca, hx, h / 2, 0, 0.006));
-      // Bruñas: líneas hundidas que dibujan la hoja.
-      for (const lado of [1, -1]) for (const y of [h * 0.28, h * 0.72]) g.add(tabla(w - 0.16, 0.006, 0.004, oro, hx, y, lado * (E / 2), 0.001));
-      if (sx > 0) tapajuntas(g, laca, h);
-      const sub = new THREE.Group();
-      herrajes(sub, "tirador", "oro", w, 1.1, sx, 1.4);
-      sub.position.x = hx;
-      g.add(sub);
+      const hj = new THREE.Group();
+      hj.add(tabla(w, h, E, laca, 0, h / 2, 0, 0.006));
+      // Bruñas: líneas que dibujan la hoja.
+      for (const lado of [1, -1]) for (const y of [h * 0.28, h * 0.72]) hj.add(tabla(w - 0.16, 0.006, 0.004, oro, 0, y, lado * (E / 2), 0.001));
+      herrajes(hj, "tirador", "oro", w, 1.1, sx, 1.4);
+      if (sx > 0) tapajuntas(hj, laca, h, -w / 2 - 0.003);
+      g.add(batiente(c, hj, sx * (w / 2 + 0.003), w, sx, sx > 0 ? 0 : 1));
     }
     g.add(marco(c.A, c.H, { mat: laca, ancho: 0.06 }));
     return g;
@@ -536,18 +556,17 @@ const DISENOS: Record<string, (c: Contexto) => THREE.Group> = {
   },
   "hierro-vidrio": (c) => {
     const h = metal("hierro");
-    const g = doble(c, { base: h, varilla: h, moldura: h, montante: 0.07, abajo: 0.16, arriba: 0.07, zonas: [{ tipo: "vidrio", alto: 1, vidrio: "esmerilado" }], herraje: "palanca", metal: "hierro" });
-    // Reja de volutas sobre el vidrio, del lado de afuera.
-    const w = (c.A - 0.08) / 2;
-    for (const sx of [-1, 1]) {
-      const cx = sx * (w / 2);
+    // Reja de volutas sobre el vidrio, del lado de afuera: va pegada a cada hoja.
+    const reja = (hj: THREE.Group, w: number, alto: number) => {
+      const z = c.afuera * (E / 2 + 0.012);
       for (let k = 0; k < 4; k++) {
-        const y = 0.5 + k * ((c.H - 1) / 3.2);
-        g.add(voluta(0.13, h, cx - 0.12, y, c.afuera * (E / 2 + 0.012), 0, 1));
-        g.add(voluta(0.13, h, cx + 0.12, y, c.afuera * (E / 2 + 0.012), Math.PI, -1));
+        const y = 0.5 + k * ((alto - 0.96) / 3.2);
+        hj.add(voluta(0.13, h, -0.12, y, z, 0, 1));
+        hj.add(voluta(0.13, h, 0.12, y, z, Math.PI, -1));
       }
-      for (const dx of [-0.25, 0, 0.25]) g.add(malla(new THREE.CylinderGeometry(0.01, 0.01, c.H - 0.4, 8), h, cx + dx * (w / 0.7), c.H / 2 - 0.02, c.afuera * (E / 2 + 0.012), false));
-    }
+      for (const dx of [-0.25, 0, 0.25]) hj.add(malla(new THREE.CylinderGeometry(0.01, 0.01, alto - 0.36, 8), h, dx * (w / 0.7), alto / 2, z, false));
+    };
+    const g = doble(c, { base: h, varilla: h, moldura: h, montante: 0.07, abajo: 0.16, arriba: 0.07, zonas: [{ tipo: "vidrio", alto: 1, vidrio: "esmerilado" }], herraje: "palanca", metal: "hierro" }, undefined, undefined, reja);
     g.add(marco(c.A, c.H, { mat: h, ancho: 0.07 }));
     return g;
   },
@@ -557,9 +576,9 @@ const DISENOS: Record<string, (c: Contexto) => THREE.Group> = {
     g.add(marco(c.A, c.H, { mat: m, cornisa: m }));
     return g;
   },
-  "vitral-estrella": (c) => {
+  "vitral-azul": (c) => {
     const m = madera("nogal", "satinado");
-    const g = doble(c, { base: m, baseH: madera("nogal", "satinado", true), zonas: [{ tipo: "tablero", alto: 0.3 }, { tipo: "vitral", alto: 0.7, vitral: "estrella" }], herraje: "palanca", metal: "laton" });
+    const g = doble(c, { base: m, baseH: madera("nogal", "satinado", true), zonas: [{ tipo: "tablero", alto: 0.3 }, { tipo: "vitral", alto: 0.7, vitral: "azul" }], herraje: "palanca", metal: "laton" });
     g.add(marco(c.A, c.H, { mat: m, cornisa: metal("laton") }));
     return g;
   },
@@ -581,16 +600,17 @@ const DISENOS: Record<string, (c: Contexto) => THREE.Group> = {
     const ancho = c.A - 0.08;
     for (const sx of [-1, 1]) {
       const w = ancho / 2 - 0.01;
-      const x0 = sx * (w / 2 + 0.01);
-      // Bastidor de planchuela y barrotes con lanza.
-      for (const y of [0.08, 0.95, resorte - 0.04]) g.add(tabla(w, 0.04, 0.03, h, x0, y, 0, 0.004));
-      for (const dx of [-1, 1]) g.add(tabla(0.04, resorte, 0.03, h, x0 + dx * (w / 2 - 0.02), resorte / 2, 0, 0.004));
+      const hj = new THREE.Group();
+      // Bastidor de planchuela y barrotes.
+      for (const y of [0.08, 0.95, resorte - 0.04]) hj.add(tabla(w, 0.04, 0.03, h, 0, y, 0, 0.004));
+      for (const dx of [-1, 1]) hj.add(tabla(0.04, resorte, 0.03, h, dx * (w / 2 - 0.02), resorte / 2, 0, 0.004));
       const n = Math.max(4, Math.round(w / 0.11));
-      for (let i = 1; i < n; i++) g.add(barrote(resorte - 0.06, h, x0 - w / 2 + (w * i) / n, 0.04, 0, false));
+      for (let i = 1; i < n; i++) hj.add(barrote(resorte - 0.06, h, -w / 2 + (w * i) / n, 0.04, 0, false));
       // Banda de volutas a la altura de la mano.
-      for (let i = 0; i < n - 1; i++) g.add(voluta(0.045, h, x0 - w / 2 + (w * (i + 1)) / n + w / n / 2, 0.75, 0, (i % 2) * Math.PI, i % 2 ? -1 : 1));
+      for (let i = 0; i < n - 1; i++) hj.add(voluta(0.045, h, -w / 2 + (w * (i + 1)) / n + w / n / 2, 0.75, 0, (i % 2) * Math.PI, i % 2 ? -1 : 1));
+      g.add(batiente(c, hj, sx * (w / 2 + 0.01), w, sx, sx > 0 ? 0 : 1, 1.5));
     }
-    // El arco: aro de hierro, radios con lanza y volutas grandes.
+    // El arco (fijo): aro de hierro, radios y volutas grandes.
     const arcoPts: THREE.Vector3[] = [];
     for (let i = 0; i <= 48; i++) {
       const a = (i / 48) * Math.PI;
@@ -626,12 +646,15 @@ const DISENOS: Record<string, (c: Contexto) => THREE.Group> = {
     const nucleo = pintura("#2a241f");
     const w = c.A - 0.06;
     const h = c.H - 0.03;
-    g.add(tabla(w, h, E * 0.6, nucleo, 0, h / 2, 0));
+    const hj = new THREE.Group();
+    hj.add(tabla(w, h, E * 0.6, nucleo, 0, h / 2, 0));
     // Listones verticales con buña entre ellos.
     const n = Math.max(6, Math.round(w / 0.075));
     const lw = w / n - 0.012;
-    for (const lado of [1, -1]) for (let i = 0; i < n; i++) g.add(tabla(lw, h, 0.022, roble, -w / 2 + (w / n) * (i + 0.5), h / 2, lado * (E * 0.3 + 0.008), 0.003));
-    herrajes(g, "tirador", "negro", w, 1.1, -1, 1.8);
+    for (const lado of [1, -1]) for (let i = 0; i < n; i++) hj.add(tabla(lw, h, 0.022, roble, -w / 2 + (w / n) * (i + 0.5), h / 2, lado * (E * 0.3 + 0.008), 0.003));
+    herrajes(hj, "tirador", "negro", w, 1.1, -1, 1.8);
+    // El eje a un cuarto del ancho: la hoja gira sobre sí misma.
+    g.add(batiente(c, hj, 0, w, -1, 0, 1.4, w / 2 - w * 0.25));
     g.add(marco(c.A, c.H, { mat: metal("negro"), ancho: 0.04 }));
     return g;
   },
@@ -641,11 +664,12 @@ const DISENOS: Record<string, (c: Contexto) => THREE.Group> = {
     const w = c.A + 0.24;
     const h = c.H + 0.06;
     const z = -c.afuera * (PARED / 2 + 0.045);
-    const hoja = graneroHoja(w, h, pino, "z");
-    // Corrida a un costado: se ve la abertura y que es corrediza.
-    hoja.position.set(c.A * 0.38, 0, z);
-    g.add(hoja);
-    riel(g, c.A * 2.1, h + 0.1, z, c.A * 0.38, [w]);
+    const hj = graneroHoja(w, h, pino, "z");
+    hj.position.set(0, 0, z);
+    g.add(hj);
+    // Corre hacia la derecha por el riel hasta dejar la abertura libre.
+    c.moviles.push({ orden: 0, abrir: (t) => (hj.position.x = t * (c.A + 0.06)) });
+    riel(g, 2 * c.A + 0.7, h + 0.1, z, c.A / 2);
     return g;
   },
   "granero-doble": (c) => {
@@ -658,8 +682,9 @@ const DISENOS: Record<string, (c: Contexto) => THREE.Group> = {
       const hj = graneroHoja(w, h, decape, "x");
       hj.position.set(sx * (w / 2), 0, z);
       g.add(hj);
+      c.moviles.push({ orden: sx > 0 ? 0 : 1, abrir: (t) => (hj.position.x = sx * (w / 2 + t * (w - 0.1))) });
     }
-    riel(g, c.A + 0.6, h + 0.1, z, 0, [w, w], [-w / 2, w / 2]);
+    riel(g, 2 * c.A + 0.8, h + 0.1, z, 0);
     return g;
   },
   cortinado: (c) => {
@@ -667,8 +692,13 @@ const DISENOS: Record<string, (c: Contexto) => THREE.Group> = {
     const tela = terciopelo("#c4ab82");
     const oro = metal("oro");
     const H = c.H;
-    for (const lado of [-1, 1]) g.add(cortina(c.A / 2 + 0.12, H - 0.18, lado, c.A, tela, -c.afuera * (PARED / 2 + 0.06)));
-    // Cenefa plisada arriba y alzapaños dorados.
+    const z = -c.afuera * (PARED / 2 + 0.06);
+    for (const lado of [-1, 1]) {
+      const k = cortina(c.A / 2 + 0.12, H - 0.18, lado, c.A, tela, z);
+      g.add(k.malla);
+      c.moviles.push({ orden: lado > 0 ? 0 : 1, abrir: k.abrir });
+    }
+    // Cenefa plisada arriba, barral y alzapaños dorados.
     const cen = new THREE.PlaneGeometry(c.A + 0.5, 0.36, 60, 2);
     const p = cen.getAttribute("position");
     for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 40) * 0.02);
@@ -701,8 +731,7 @@ function capitone(w: number, h: number, mat: THREE.Material, x: number, y: numbe
   }
   geo.computeVertexNormals();
   for (const [bx, by] of pts) if (Math.abs(bx) < w / 2 - 0.03) botones.push(new THREE.Matrix4().makeTranslation(x + bx, y + by, zCara + lado * 0.004));
-  const m = malla(cara(geo, lado), mat, x, y, zCara);
-  return m;
+  return malla(cara(geo, lado), mat, x, y, zCara);
 }
 
 function instancias(geo: THREE.BufferGeometry, mat: THREE.Material, mx: THREE.Matrix4[]) {
@@ -714,7 +743,7 @@ function instancias(geo: THREE.BufferGeometry, mat: THREE.Material, mx: THREE.Ma
   return m;
 }
 
-/** Hoja de granero: tablas verticales con travesaños y cruz (Z o X). */
+/** Hoja de granero: tablas verticales con travesaños y cruz (Z o X), con sus ruedas arriba. */
 function graneroHoja(w: number, h: number, mat: THREE.Material, refuerzo: "z" | "x") {
   const g = new THREE.Group();
   const n = Math.max(4, Math.round(w / 0.15));
@@ -739,50 +768,98 @@ function graneroHoja(w: number, h: number, mat: THREE.Material, refuerzo: "z" | 
     if (refuerzo === "x") diag([x1, y0], [x0, y1]);
   }
   herrajes(g, "tirador", "negro", w, 1.05, 1, 0.45);
+  // Ruedas y planchuelas: viajan con la hoja.
+  const negro = metal("negro");
+  for (const sx of [-1, 1]) {
+    const rx = sx * (w / 2 - 0.15);
+    g.add(malla(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 24).rotateX(Math.PI / 2), negro, rx, h + 0.13, 0, false));
+    g.add(tabla(0.04, 0.22, 0.012, negro, rx, h + 0.03, 0.006, 0.003));
+  }
   return g;
 }
 
-/** Riel de granero con ruedas. */
-function riel(g: THREE.Group, largo: number, y: number, z: number, x: number, anchos: number[], centros: number[] = [0]) {
-  const n = metal("negro");
-  g.add(tabla(largo, 0.035, 0.012, n, x * 0.4, y, z, 0.003));
-  anchos.forEach((w, k) => {
-    for (const sx of [-1, 1]) {
-      const rx = x + (centros[k] ?? 0) + sx * (w / 2 - 0.15);
-      g.add(malla(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 24).rotateX(Math.PI / 2), n, rx, y + 0.03, z + 0.016, false));
-      g.add(tabla(0.04, 0.22, 0.012, n, rx, y - 0.07, z + 0.024, 0.003));
-    }
-  });
+/** El riel del granero (fijo a la pared). */
+function riel(g: THREE.Group, largo: number, y: number, z: number, xCentro: number) {
+  g.add(tabla(largo, 0.035, 0.012, metal("negro"), xCentro, y, z - Math.sign(z) * 0.0, 0.003));
 }
 
-/** Una cortina con pliegues, recogida con alzapaño hacia su costado. */
+/**
+ * Una cortina de terciopelo con pliegues. Se calcula en tres formas:
+ * cerrada (cuelga recta y tapa media abertura), recogida a su costado con el
+ * alzapaño, y subida (telón que sube). `abrir(t, modo)` pasa de una a otra.
+ */
 function cortina(w: number, h: number, lado: number, A: number, mat: THREE.Material, z: number) {
   const geo = new THREE.PlaneGeometry(1, 1, 40, 60);
   const p = geo.getAttribute("position");
+  const n = p.count;
+  const cerrada = new Float32Array(n * 3);
+  const costados = new Float32Array(n * 3);
+  const sube = new Float32Array(n * 3);
   const atado = 0.6; // a qué altura (desde arriba) se recoge
-  for (let i = 0; i < p.count; i++) {
+  const borde = lado * (A / 2 + 0.12);
+  for (let i = 0; i < n; i++) {
     const u = p.getX(i) + 0.5; // 0 = borde de afuera, 1 = centro de la puerta
     const v = 0.5 - p.getY(i); // 0 arriba, 1 abajo
+    const pl = (k: number) => Math.sin(u * Math.PI * 14) * 0.035 * k;
+    // Cerrada: tapa desde su costado hasta pasar un poco el centro.
+    cerrada.set([borde - lado * u * (w + 0.04), (1 - v) * h, pl(0.8)], i * 3);
+    // Recogida con alzapaño.
     const f = v < atado ? 1 - 0.72 * Math.pow(v / atado, 1.4) : 0.28 + 0.4 * ((v - atado) / (1 - atado));
-    const borde = lado * (A / 2 + 0.12);
-    const x = borde - lado * u * w * f;
-    const pliegue = Math.sin(u * Math.PI * 14) * 0.035 * (0.6 + 0.4 * (1 - f));
-    p.setXYZ(i, x, (1 - v) * h, pliegue);
+    costados.set([borde - lado * u * w * f, (1 - v) * h, pl(0.6 + 0.4 * (1 - f))], i * 3);
+    // Subida: se junta arriba en ondas (como un telón a la italiana).
+    const y = h - v * h * 0.16;
+    sube.set([borde - lado * u * (w + 0.04), y, pl(1.2) + Math.sin(v * Math.PI * 5) * 0.05], i * 3);
   }
-  geo.computeVertexNormals();
+  const pos = p.array as Float32Array;
+  const abrir = (t: number, modo: string) => {
+    const meta = modo === "sube" ? sube : costados;
+    for (let k = 0; k < n * 3; k++) pos[k] = cerrada[k] + (meta[k] - cerrada[k]) * t;
+    p.needsUpdate = true;
+    geo.computeVertexNormals();
+    geo.computeBoundingSphere();
+  };
+  abrir(0, "costados");
   const m = malla(geo, mat, 0, 0, z);
   (m.material as THREE.MeshPhysicalMaterial).side = THREE.DoubleSide;
-  return m;
+  return { malla: m, abrir };
 }
+
+/* ── Estados y animaciones ───────────────────────────────────── */
+
+/** Cuánto de abierta queda cada estado. */
+export const APERTURA: Record<string, number> = { cerrada: 0, entreabierta: 0.32, abierta: 1 };
+
+/** Duración (segundos) de cada animación de apertura. */
+export const DURACION: Record<string, number> = { gala: 3.4, una: 4, lenta: 6.5, rapida: 1.4, costados: 3.6, sube: 4.2 };
+
+/** Curva de la animación: lenta al empezar y al terminar (la de gala tiene un respiro al final). */
+export function curva(modo: string, x: number) {
+  const t = Math.min(1, Math.max(0, x));
+  if (modo === "rapida") return 1 - Math.pow(1 - t, 3);
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+export type Puerta = { grupo: THREE.Group; abrir: (t: number, modo?: string) => void; cortina: boolean };
 
 /**
  * Arma la puerta `id` para una abertura de `ancho` metros. `afuera` (1 o −1)
  * es el lado de la calle en z. Devuelve null para "abierta" (sin puerta).
+ * `abrir(t, modo)` la deja entre cerrada (0) y abierta (1); con modo "una",
+ * las hojas se abren de a una.
  */
-export function armarPuerta(id: string, ancho: number, afuera = 1, pared?: THREE.Material) {
+export function armarPuerta(id: string, ancho: number, afuera = 1, pared?: THREE.Material): Puerta | null {
   const d = DISENOS[id];
   if (!d) return null;
   sem = id.length * 131 + 7;
-  const c: Contexto = { A: Math.max(0.9, ancho), H: altoPuerta(id), afuera: afuera >= 0 ? 1 : -1, pared: pared ?? pintura("#f3efe8") };
-  return d(c);
+  const c: Contexto = { A: Math.max(0.9, ancho), H: altoPuerta(id), afuera: afuera >= 0 ? 1 : -1, pared: pared ?? pintura("#f3efe8"), moviles: [] };
+  const grupo = d(c);
+  const cuantas = Math.max(1, ...c.moviles.map((m) => m.orden + 1));
+  const abrir = (t: number, modo = "gala") => {
+    for (const m of c.moviles) {
+      // "Una por vez": cada hoja tiene su tramo del tiempo, con un poco de solapamiento.
+      const tk = modo === "una" && cuantas > 1 ? Math.min(1, Math.max(0, (t * (cuantas + 0.4) - m.orden * 1) / 1.4)) : t;
+      m.abrir(tk, modo);
+    }
+  };
+  return { grupo, abrir, cortina: id === "cortinado" };
 }

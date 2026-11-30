@@ -50,7 +50,9 @@ for (const id of lista) {
   piso.receiveShadow = true;
   s.add(piso);
   const p = armarPuerta(id, A, 1, pared)!;
-  s.add(p);
+  // ?t=0.5 para ver una puerta a medio abrir; ?modo=sube para el telón que sube.
+  p.abrir(Number(params.get("t") ?? 0), params.get("modo") ?? (p.cortina ? "costados" : "gala"));
+  s.add(p.grupo);
   const cam = new THREE.PerspectiveCamera(32, W / H, 0.05, 50);
   const d = Math.max((A + 0.9) / (W / H), Hd + 0.5) / (2 * Math.tan((32 * Math.PI) / 360)) * 1.02;
   cam.position.set(lado * 0.7, Hd * 0.55, lado * d);

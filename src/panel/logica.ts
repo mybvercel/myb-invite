@@ -2,7 +2,10 @@ import type { Confirmacion } from "@/lib/rsvp-comun";
 import { areaPieza, areaPoligono, contornoSalon, ladoDe, lugarCercano, lugarValido, ocupa, pegarAPared, terrenoDe, TERRENO_VACIO, vaAfuera } from "./geometria";
 import {
   AJUSTES_INICIALES,
+  ANIMACIONES_PUERTA,
+  ANIMACIONES_TELON,
   CENTROS,
+  ESTADOS_PUERTA,
   MANTELES,
   FORMAS_DE,
   FORMAS_SALON,
@@ -944,7 +947,10 @@ export function sanearDoc(bruto: unknown, previo: DocPanel): DocPanel | null {
           ...(e.bloqueado === true ? { bloqueado: true } : {}),
           ...(tipo === "zona" && esPiso(e.piso) ? { piso: e.piso } : {}),
           ...si("forma", FORMAS_DE[clase]?.includes(e.forma as never) ? (e.forma as Elemento["forma"]) : undefined),
-          ...si("variante", VARIANTES[clase]?.some((v) => v.id === e.variante) ? (e.variante as string) : undefined),
+          // La puerta con estrella pasó a ser el vitral azul y dorado, sin símbolos.
+          ...si("variante", VARIANTES[clase]?.some((v) => v.id === (e.variante === "vitral-estrella" ? "vitral-azul" : e.variante)) ? (e.variante === "vitral-estrella" ? "vitral-azul" : (e.variante as string)) : undefined),
+          ...si("estado", clase === "entrada" ? unoDe(e.estado, ESTADOS_PUERTA) : undefined),
+          ...si("animacion", clase === "entrada" ? unoDe(e.animacion, [...ANIMACIONES_PUERTA, ...ANIMACIONES_TELON]) : undefined),
           ...si("luces", tipo === "zona" ? unoDe(e.luces, LUCES_ZONA) : undefined),
           ...si("techo", clase === "galeria" ? unoDe(e.techo, TECHOS_GALERIA) : undefined),
         },
