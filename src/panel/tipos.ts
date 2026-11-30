@@ -161,6 +161,39 @@ export const FORMAS_DE: Partial<Record<Clase, FormaPieza[]>> = {
   flores: ["rect", "redonda", "ovalada"],
 };
 
+/* ── Puertas a medida ─────────────────────────────────────────
+   Diseñadas por código (src/components/panel/puertas3d.ts) con la skill
+   objetos-3d-eventos. `ancho` es el de la abertura que mejor le queda. */
+
+export type Evento = "casamiento" | "xv" | "barmitzva";
+export type GrupoPuerta = "simple" | "doble" | "arco" | "rustica";
+export type FichaPuerta = { id: string; nombre: string; grupo: GrupoPuerta; ancho: number; eventos: Evento[] };
+
+export const PUERTAS: FichaPuerta[] = [
+  { id: "provenzal", nombre: "Provenzal blanca", grupo: "simple", ancho: 1, eventos: ["casamiento", "xv"] },
+  { id: "nogal-tableros", nombre: "Nogal con tableros", grupo: "simple", ancho: 1, eventos: ["casamiento", "barmitzva"] },
+  { id: "francesa-simple", nombre: "Francesa de vidrio repartido", grupo: "simple", ancho: 1, eventos: ["casamiento", "xv"] },
+  { id: "vidrio-pivotante", nombre: "Vidrio templado pivotante", grupo: "simple", ancho: 1.2, eventos: ["casamiento", "xv", "barmitzva"] },
+  { id: "espejada-dorada", nombre: "Espejada con marco dorado", grupo: "simple", ancho: 1, eventos: ["xv"] },
+  { id: "francesa-doble", nombre: "Francesa doble", grupo: "doble", ancho: 2, eventos: ["casamiento", "xv"] },
+  { id: "boiserie-doble", nombre: "Palaciega con boiserie", grupo: "doble", ancho: 2.2, eventos: ["casamiento", "xv", "barmitzva"] },
+  { id: "capitone-doble", nombre: "Capitoné de terciopelo", grupo: "doble", ancho: 2.2, eventos: ["casamiento", "xv"] },
+  { id: "laca-negra", nombre: "Laca negra y tiradores dorados", grupo: "doble", ancho: 2.2, eventos: ["casamiento", "barmitzva"] },
+  { id: "industrial", nombre: "Hierro negro y vidrio", grupo: "doble", ancho: 2, eventos: ["casamiento", "xv", "barmitzva"] },
+  { id: "dorada-palacio", nombre: "Dorada de palacio", grupo: "doble", ancho: 2.2, eventos: ["xv", "casamiento"] },
+  { id: "hierro-vidrio", nombre: "Hierro forjado y vidrio", grupo: "doble", ancho: 2, eventos: ["casamiento"] },
+  { id: "vitral-clasico", nombre: "Con vitral clásico", grupo: "doble", ancho: 2, eventos: ["casamiento", "barmitzva"] },
+  { id: "vitral-estrella", nombre: "Vitral con estrella de David", grupo: "doble", ancho: 2, eventos: ["barmitzva"] },
+  { id: "arco-madera", nombre: "Arco de madera con abanico", grupo: "arco", ancho: 2, eventos: ["casamiento", "barmitzva"] },
+  { id: "arco-hierro", nombre: "Portón de hierro en arco", grupo: "arco", ancho: 2.2, eventos: ["casamiento"] },
+  { id: "princesa", nombre: "Princesa rosa y dorada", grupo: "arco", ancho: 2, eventos: ["xv"] },
+  { id: "pivotante-madera", nombre: "Pivotante de listones", grupo: "arco", ancho: 1.6, eventos: ["casamiento", "barmitzva"] },
+  { id: "granero", nombre: "Granero corrediza", grupo: "rustica", ancho: 1.4, eventos: ["casamiento", "xv"] },
+  { id: "granero-doble", nombre: "Granero doble en X", grupo: "rustica", ancho: 2.2, eventos: ["casamiento"] },
+  { id: "cortinado", nombre: "Cortinado de terciopelo", grupo: "rustica", ancho: 2.4, eventos: ["casamiento", "xv", "barmitzva"] },
+];
+const PUERTAS_LISTA = () => PUERTAS.map((p) => ({ id: p.id, nombre: p.nombre }));
+
 /** Variantes de cada pieza (qué flor, qué planta, qué luz). La primera es la de siempre. */
 export const VARIANTES: Partial<Record<Clase, { id: string; nombre: string }[]>> = {
   flores: [
@@ -209,11 +242,7 @@ export const VARIANTES: Partial<Record<Clase, { id: string; nombre: string }[]>>
     { id: "madera", nombre: "Madera" },
     { id: "marmol", nombre: "Mármol" },
   ],
-  entrada: [
-    { id: "abierta", nombre: "Abertura" },
-    { id: "madera", nombre: "Puerta de madera" },
-    { id: "porton", nombre: "Portón de hierro" },
-  ],
+  entrada: [{ id: "abierta", nombre: "Abertura sin puerta" }, ...PUERTAS_LISTA()],
   escenario: [
     { id: "simple", nombre: "Tarima" },
     { id: "truss", nombre: "Con truss y luces" },

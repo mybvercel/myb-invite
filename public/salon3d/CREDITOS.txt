@@ -2,7 +2,7 @@ Modelos y texturas 3D del salón
 
 Poly Haven (https://polyhaven.com) — CC0, dominio público.
   Sillas, sillones, sofás, mesas de madera, arañas, faroles, farolas, candelabros,
-  plantas en maceta, floreros, pizarrón, espejo, botellas, copas, puerta, portón,
+  plantas en maceta, floreros, pizarrón, espejo, botellas, copas,
   fogonero y todas las texturas de pisos, paredes, manteles y pileta.
 
 Amazon Berkeley Objects (https://amazon-berkeley-objects.s3.amazonaws.com/index.html)
@@ -13,3 +13,5 @@ Amazon Berkeley Objects (https://amazon-berkeley-objects.s3.amazonaws.com/index.
   Farmhouse Candle Holder Lantern). Modificados: escala, compresión y texturas reducidas.
 
 Optimizados con glTF-Transform (meshopt + WebP).
+
+Puertas: diseñadas a medida por código (src/components/panel/puertas3d.ts), sin modelos externos.

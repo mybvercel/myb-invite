@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { contornoPieza, contornoSalon, dentro, ladoDe, ocupa, paredesConPuertas, puertasDe, terrenoDe, type Pt } from "@/panel/geometria";
 import { formaDe, pisoDeZona, varianteDe, type Elemento, type Piso, type Salon } from "@/panel/tipos";
 import { arbolesDe, puntosEnBorde, sillas } from "./Muebles";
+import { altoPuerta, armarPuerta } from "./puertas3d";
 import { modelo, texturaReal } from "./recursos3d";
 
 /**
@@ -667,10 +668,15 @@ export function armarEscena(salon: Salon, op: Opciones): Escena {
     const g = new THREE.Group();
     g.position.set(pu.x, SALON_Y, pu.y);
     if (!pu.horizontal) g.rotation.y = Math.PI / 2;
-    const alto = 2.5;
-    g.add(caja(0.12, alto, 0.26, marco, -pu.ancho / 2, 0));
-    g.add(caja(0.12, alto, 0.26, marco, pu.ancho / 2, 0));
-    if (!carpa) g.add(caja(pu.ancho + 0.24, ALTO_PARED - alto, 0.22, muro, 0, alto));
+    const v = varianteDe(salon.elementos.find((x) => x.id === pu.id) ?? { clase: "entrada" });
+    const conPuerta = v !== "abierta";
+    // La pared baja hasta el alto de la puerta (cada diseño tiene el suyo).
+    const alto = conPuerta ? altoPuerta(v) - SALON_Y : 2.5;
+    if (!conPuerta) {
+      g.add(caja(0.12, alto, 0.26, marco, -pu.ancho / 2, 0));
+      g.add(caja(0.12, alto, 0.26, marco, pu.ancho / 2, 0));
+    }
+    if (!carpa) g.add(caja(pu.ancho + (conPuerta ? 0 : 0.24), ALTO_PARED - alto, 0.22, muroDe(pu.ancho), 0, alto));
     grupo.add(g);
     // La puerta mira hacia donde mire la pared más cercana.
     const pared = paredes.reduce((m, q) => (Math.hypot(q.x - pu.x, q.z - pu.y) < Math.hypot(m.x - pu.x, m.z - pu.y) ? q : m), paredes[0]);
@@ -1016,11 +1022,15 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
       escalera(g, varianteDe(e), w, d);
       break;
     case "entrada": {
-      // La puerta o el portón, dentro de la abertura de la pared.
+      // La puerta a medida (puertas3d), dentro de la abertura de la pared.
       const v = varianteDe(e);
       const L = Math.max(w, d);
-      const puerta = v === "madera" ? modelo("puerta-madera") : v === "porton" ? modelo("porton-hierro") : null;
-      if (puerta) lote.sumarModelo(v === "madera" ? "puerta-madera" : "porton-hierro", en(base, 0, 0, 0, 0, [L / puerta.tam.x, Math.min(1, 2.45 / puerta.tam.y), 1]));
+      const lado = new THREE.Vector3(0, 0, 0.8).applyMatrix4(base);
+      const puerta = armarPuerta(v, L, dentro([lado.x, lado.z], contorno) ? -1 : 1);
+      if (puerta) {
+        puerta.traverse((o) => (o.userData.id = e.id));
+        g.add(puerta);
+      }
       // Felpudo y dos topiarios a los lados, del lado de afuera.
       g.add(caja(Math.max(w, d) * 0.8, 0.02, 0.6, mate("#6b5d4f", { roughness: 1 }), 0, 0, 0));
       const prueba = new THREE.Vector3(0, 0, 0.8).applyMatrix4(base);
@@ -1473,8 +1483,6 @@ export function necesarios(salon: Salon): { modelos: string[]; texturas: string[
     if (e.tipo === "zona") t.add(pisoDeZona(e));
     if (e.clase === "pista") t.add(v === "madera" ? "madera" : v === "marmol" ? "marmol" : "damero");
     if (e.clase === "barra") ["banqueta-barra", "botellas"].forEach((x) => m.add(x));
-    if (e.clase === "entrada" && v === "madera") m.add("puerta-madera");
-    if (e.clase === "entrada" && v === "porton") m.add("porton-hierro");
     if (e.clase === "living") {
       t.add("terciopelo");
       const sofa = v === "chester" ? "sofa-2" : v === "moderno" ? "sillon-lounge" : "sofa";

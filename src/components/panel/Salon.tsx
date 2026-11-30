@@ -32,6 +32,7 @@ import {
   MANTELES,
   NOMBRE_FORMA,
   PISOS,
+  PUERTAS,
   pisoDeZona,
   SILLAS,
   TECHOS_GALERIA,
@@ -42,6 +43,7 @@ import {
   type DocPanel,
   type Donde,
   type Elemento,
+  type Evento,
   type FormaPieza,
   type FormaSalon,
   type Piso,
@@ -727,7 +729,10 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
                 onCambiar={(v: FormaPieza) => editar({ forma: v }, "forma")}
               />
             )}
-            {VARIANTES[elegido.clase] && (
+            {elegido.clase === "entrada" && (
+              <SelectorPuertas valor={varianteDe(elegido)} onElegir={(id) => editar({ variante: id, ...(PUERTAS.find((p) => p.id === id) ? { ancho: PUERTAS.find((p) => p.id === id)!.ancho, largo: 0.6 } : {}) }, "variante")} />
+            )}
+            {VARIANTES[elegido.clase] && elegido.clase !== "entrada" && (
               <Elegir rotulo={elegido.clase === "exterior" ? "Árboles" : "Tipo"} valor={varianteDe(elegido)} opciones={VARIANTES[elegido.clase]!} onCambiar={(v) => editar({ variante: v }, "variante")} />
             )}
             {elegido.tipo === "zona" && (
@@ -894,5 +899,48 @@ function Recortes({ salon, poner }: { salon: TSalon; poner: (s: Partial<TSalon>)
         <input type="number" min={1} step={0.5} value={r.largo} onChange={(e) => cambiar({ largo: Math.max(1, Number(e.target.value.replace(",", ".")) || 1) })} />
       </label>
     </>
+  );
+}
+
+const EVENTOS: { id: Evento | "todos"; nombre: string }[] = [
+  { id: "todos", nombre: "Todas" },
+  { id: "casamiento", nombre: "Casamiento" },
+  { id: "xv", nombre: "XV" },
+  { id: "barmitzva", nombre: "Bar Mitzvá" },
+];
+const GRUPOS_PUERTA: Record<string, string> = { simple: "De una hoja", doble: "Dobles", arco: "Arcos y grandes", rustica: "Rústicas y telas" };
+
+/** Catálogo visual de puertas: miniaturas renderizadas una vez (public/salon3d/puertas). */
+function SelectorPuertas({ valor, onElegir }: { valor: string; onElegir: (id: string) => void }) {
+  const [evento, setEvento] = useState<Evento | "todos">("todos");
+  const lista = PUERTAS.filter((p) => evento === "todos" || p.eventos.includes(evento));
+  return (
+    <div className="pnl-puertas">
+      <p className="pnl-rotulo">Puerta</p>
+      <div className="pnl-filtros pnl-puertas__filtros" role="group" aria-label="Para qué evento">
+        {EVENTOS.map((e) => (
+          <button key={e.id} className="pnl-filtro" aria-pressed={evento === e.id} onClick={() => setEvento(e.id)}>
+            {e.nombre}
+          </button>
+        ))}
+      </div>
+      <div className="pnl-puertas__grilla" role="radiogroup" aria-label="Diseño de la puerta">
+        <button role="radio" aria-checked={valor === "abierta"} className="pnl-puertas__opcion pnl-puertas__opcion--vacia" onClick={() => onElegir("abierta")}>
+          <span className="pnl-puertas__foto" aria-hidden />
+          <span>Sin puerta</span>
+        </button>
+        {Object.keys(GRUPOS_PUERTA).flatMap((g) =>
+          lista
+            .filter((p) => p.grupo === g)
+            .map((p) => (
+              <button key={p.id} role="radio" aria-checked={valor === p.id} className="pnl-puertas__opcion" onClick={() => onElegir(p.id)} title={`${p.nombre} · ${GRUPOS_PUERTA[g]}`}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img className="pnl-puertas__foto" src={`/salon3d/puertas/${p.id}.webp`} alt="" loading="lazy" width={180} height={220} />
+                <span>{p.nombre}</span>
+              </button>
+            )),
+        )}
+      </div>
+    </div>
   );
 }
