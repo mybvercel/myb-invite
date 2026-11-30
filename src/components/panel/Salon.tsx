@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   area,
   CATALOGO,
@@ -95,6 +95,9 @@ const Plano3D = dynamic(() => import("./Plano3D").then((m) => m.Plano3D), {
   loading: () => <div className="pnl-3d pnl-3d--cargando" role="status">Armando la vista 3D…</div>,
 });
 
+/** La ficha con la pieza girando en 3D (sólo con el 3D prendido). */
+const VistaPrevia3D = dynamic(() => import("./VistaPrevia3D").then((m) => m.VistaPrevia3D), { ssr: false });
+
 /** Para que el clic en 3D sea instantáneo: se empieza a bajar al pasar por encima del botón. */
 const precargar3D = () => void import("./Plano3D");
 
@@ -128,6 +131,9 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
   const [conMedidas, setConMedidas] = useState(false);
   /** Siempre arranca en 2D: el 3D se carga sólo si lo piden. */
   const [vista, setVista] = useState<"2d" | "3d">("2d");
+  /** La pieza de la paleta que se está mirando en 3D (pasando el mouse o manteniendo el dedo). */
+  const [previa, setPrevia] = useState<{ clase: Clase; ancla: DOMRect } | null>(null);
+  const conPrevia = vista === "3d" ? (clase: Clase | null, el?: HTMLElement) => setPrevia(clase && el ? { clase, ancla: el.getBoundingClientRect() } : null) : undefined;
 
   useEffect(() => {
     const cuadro = requestAnimationFrame(() => {
@@ -207,9 +213,10 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
     elegir(nuevos.map((e) => e.id));
   };
 
-  /** Agrega una pieza; lo de afuera puede agrandar el terreno para entrar. */
-  const agregar = (clase: Clase) => {
-    const { salon: con, nuevo } = agregarPieza(clase, salon);
+  /** Agrega una pieza (donde la soltaron, si vino arrastrada); lo de afuera puede agrandar el terreno para entrar. */
+  const agregar = (clase: Clase, donde?: { x: number; y: number }) => {
+    const { salon: con, nuevo: libre } = agregarPieza(clase, salon);
+    const nuevo = donde ? encerrar({ ...libre, x: donde.x, y: donde.y }, con) : libre;
     cambiar((d) => ({ ...d, salon: { ...d.salon, terreno: con.terreno, elementos: [...d.salon.elementos, nuevo] } }));
     elegir([nuevo.id]);
     if (con.terreno !== salon.terreno) avisar("Sumé terreno alrededor del salón para que entre");
@@ -504,10 +511,10 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
             )
           ) : (
             <>
-              <Grupo titulo="Mesas" clases={CLASES_MESA} onAgregar={agregar} />
-              <Grupo titulo="Estructuras" clases={CLASES_ESTRUCTURA} onAgregar={agregar} />
-              <Grupo titulo="Afuera" clases={CLASES_AFUERA} onAgregar={agregar} />
-              <Grupo titulo="Decoración" clases={CLASES_DECO} onAgregar={agregar} />
+              <Grupo titulo="Mesas" clases={CLASES_MESA} onAgregar={agregar} onPrevia={conPrevia} />
+              <Grupo titulo="Estructuras" clases={CLASES_ESTRUCTURA} onAgregar={agregar} onPrevia={conPrevia} />
+              <Grupo titulo="Afuera" clases={CLASES_AFUERA} onAgregar={agregar} onPrevia={conPrevia} />
+              <Grupo titulo="Decoración" clases={CLASES_DECO} onAgregar={agregar} onPrevia={conPrevia} />
             </>
           )}
 
@@ -553,7 +560,7 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
                 </>
               )}
               <div className="pnl-filtros" role="group" aria-label="Vista del plano">
-                <button className="pnl-filtro" aria-pressed={vista === "2d"} onClick={() => setVista("2d")}>2D</button>
+                <button className="pnl-filtro" aria-pressed={vista === "2d"} onClick={() => { setVista("2d"); setPrevia(null); }}>2D</button>
                 <button className="pnl-filtro" aria-pressed={vista === "3d"} onClick={() => setVista("3d")} onPointerEnter={precargar3D} onFocus={precargar3D}>3D</button>
               </div>
             </div>
@@ -568,8 +575,23 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
               ))}
             </dl>
           )}
+          {vista === "3d" && <VistaPrevia3D previa={previa} salon={salon} />}
           {vista === "3d" ? (
-            <Plano3D salon={salon} ocupacion={ocup} />
+            <Plano3D
+              salon={salon}
+              ocupacion={ocup}
+              seleccion={sel}
+              onSeleccionar={(id, sumando) => {
+                if (!id) return setSel(new Set());
+                if (!sumando) return elegir([id]);
+                const s = new Set(sel);
+                if (s.has(id)) s.delete(id);
+                else s.add(id);
+                setSel(s);
+              }}
+              onMover={(e) => ponerElementos([e], `mover:${e.id}`)}
+              onSoltar={(clase, x, y) => agregar(clase, { x, y })}
+            />
           ) : (
           <div className="pnl-salon__marco">
             <div style={{ width: `${zoom * 100}%` }}>
@@ -589,6 +611,7 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
                 onSeleccionarVarios={(ids, sumando) => setSel(new Set(sumando ? [...sel, ...ids] : ids))}
                 onMover={(e) => ponerElementos([e], `mover:${e.id}`)}
                 onMoverVarios={(els) => ponerElementos(els, "mover-grupo")}
+                onSoltarPieza={(clase, x, y) => agregar(clase, { x, y })}
               />
             </div>
           </div>
@@ -733,13 +756,59 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
   );
 }
 
-function Grupo({ titulo, clases, onAgregar }: { titulo: string; clases: Clase[]; onAgregar: (c: Clase) => void }) {
+/**
+ * Un grupo de la paleta. Cada pieza se suma tocándola o arrastrándola al
+ * plano. Con el 3D prendido, pasar el mouse (o mantener el dedo) muestra la
+ * pieza girando.
+ */
+function Grupo({ titulo, clases, onAgregar, onPrevia }: { titulo: string; clases: Clase[]; onAgregar: (c: Clase) => void; onPrevia?: (c: Clase | null, el?: HTMLElement) => void }) {
+  // Con el dedo: mantener apretado muestra la pieza; al soltar no se suma.
+  const largo = useRef<{ t: number; mostrada: boolean } | null>(null);
+  const cortar = () => {
+    if (largo.current) window.clearTimeout(largo.current.t);
+  };
   return (
     <div className="pnl-salon__grupo">
       <p className="pnl-rotulo">{titulo}</p>
       <div className="pnl-salon__botones">
         {clases.map((c) => (
-          <button key={c} className="pnl-chip" onClick={() => onAgregar(c)}>
+          <button
+            key={c}
+            className="pnl-chip"
+            draggable
+            onDragStart={(ev) => {
+              ev.dataTransfer.setData("text/x-pieza", c);
+              ev.dataTransfer.effectAllowed = "copy";
+              onPrevia?.(null);
+            }}
+            onClick={(ev) => {
+              if (largo.current?.mostrada) {
+                ev.preventDefault();
+                largo.current = null;
+                return;
+              }
+              onPrevia?.(null);
+              onAgregar(c);
+            }}
+            onPointerEnter={(ev) => ev.pointerType === "mouse" && onPrevia?.(c, ev.currentTarget)}
+            onPointerLeave={(ev) => {
+              cortar();
+              if (ev.pointerType === "mouse" || largo.current?.mostrada) onPrevia?.(null);
+            }}
+            onPointerDown={(ev) => {
+              if (ev.pointerType === "mouse" || !onPrevia) return;
+              const el = ev.currentTarget;
+              largo.current = { t: window.setTimeout(() => {
+                if (largo.current) largo.current.mostrada = true;
+                onPrevia(c, el);
+              }, 420), mostrada: false };
+            }}
+            onPointerUp={() => {
+              cortar();
+              if (largo.current?.mostrada) onPrevia?.(null);
+            }}
+            onContextMenu={(ev) => onPrevia && ev.preventDefault()}
+          >
             + {CATALOGO[c].nombre.replace(/^Mesa (redonda|rectangular|imperial)$/, (_, f: string) => f[0].toUpperCase() + f.slice(1))}
           </button>
         ))}

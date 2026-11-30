@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { caminoSvg, contornoSalon, hayTerreno, paredesConPuertas, terrenoDe } from "@/panel/geometria";
 import { area, caja, choques, encerrar, huella, medidas, tocan } from "@/panel/logica";
-import type { Elemento, Salon } from "@/panel/tipos";
+import type { Clase, Elemento, Salon } from "@/panel/tipos";
 import { DefsMuebles, Mueble } from "./Muebles";
 import { DefsPisos, RellenoPiso } from "./Pisos";
 
@@ -30,6 +30,8 @@ type Props = {
   soloLectura?: boolean;
   /** Escribir el ancho y el largo de cada pieza. */
   medidas?: boolean;
+  /** Una pieza de la paleta soltada sobre el plano, en metros. */
+  onSoltarPieza?: (clase: Clase, x: number, y: number) => void;
 };
 
 /** Lo que entra escrito adentro de una mesa: el número, "Principal" o el apellido. */
@@ -43,7 +45,7 @@ function rotuloMesa(e: Elemento) {
 
 const fmt = (n: number) => n.toFixed(n % 1 ? 2 : 0).replace(".", ",");
 
-export function Plano({ salon, ocupacion, seleccion, onSeleccionar, onSeleccionarVarios, onMover, onMoverVarios, soloLectura, medidas: conMedidas }: Props) {
+export function Plano({ salon, ocupacion, seleccion, onSeleccionar, onSeleccionarVarios, onMover, onMoverVarios, soloLectura, medidas: conMedidas, onSoltarPieza }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const arrastre = useRef<{ x: number; y: number; origen: Elemento[] } | null>(null);
   const recuadroInicio = useRef<{ x: number; y: number; sumar: boolean } | null>(null);
@@ -149,6 +151,18 @@ export function Plano({ salon, ocupacion, seleccion, onSeleccionar, onSelecciona
       onPointerUp={soltar}
       onPointerCancel={soltar}
       onPointerDown={bajarPiso}
+      onDragOver={(ev) => {
+        if (!onSoltarPieza || !ev.dataTransfer.types.includes("text/x-pieza")) return;
+        ev.preventDefault();
+        ev.dataTransfer.dropEffect = "copy";
+      }}
+      onDrop={(ev) => {
+        const clase = ev.dataTransfer.getData("text/x-pieza") as Clase;
+        if (!onSoltarPieza || !clase) return;
+        ev.preventDefault();
+        const p = punto(ev as unknown as React.PointerEvent);
+        onSoltarPieza(clase, p.x, p.y);
+      }}
       role="img"
       aria-label={`Plano del salón, ${fmt(salon.ancho)} por ${fmt(salon.largo)} metros`}
     >
