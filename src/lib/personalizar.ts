@@ -102,6 +102,9 @@ export function personalizar(original: Invitacion, datos: DatosVista): Invitacio
       ],
     };
   }
+  if (inv.estilo === "arco") {
+    inv.escena = { ...inv.escena, padres: [{ titulo: "Mis padres", nombres: ["Mamá", "Papá"] }] };
+  }
   if (inv.estilo === "jardin") inv.jardin = { ...inv.jardin, inicial: inicial(d.a) };
   if (inv.estilo === "cincuenta") inv.cincuenta = { ...inv.cincuenta, inicial: inicial(d.a), sigla: inicial(d.a) };
   if (inv.estilo === "orbita") inv.orbita = { ...inv.orbita, marca: d.a };

@@ -1,4 +1,4 @@
-import { Comforter_Brush, Italiana, Italianno, WindSong, Alfa_Slab_One, Arvo, Bodoni_Moda, DM_Sans, DM_Serif_Display, Mrs_Saint_Delafield, Frank_Ruhl_Libre, Cormorant_Garamond, DM_Mono, Cedarville_Cursive, Fraunces, Instrument_Serif, Kaushan_Script, Newsreader, La_Belle_Aurore, Pinyon_Script, Shadows_Into_Light_Two } from "next/font/google";
+import { Comforter_Brush, Italiana, Italianno, WindSong, Alfa_Slab_One, Arvo, Bodoni_Moda, DM_Sans, DM_Serif_Display, Mrs_Saint_Delafield, Frank_Ruhl_Libre, Cormorant_Garamond, Cormorant_SC, DM_Mono, Cedarville_Cursive, Fraunces, Instrument_Serif, Kaushan_Script, Newsreader, La_Belle_Aurore, Pinyon_Script, Shadows_Into_Light_Two } from "next/font/google";
 import "./invitacion.css";
 import "./fotomaton.css";
 import "./funcion.css";
@@ -22,6 +22,7 @@ import "./hilo.css";
 import "./dijosi.css";
 import "./vinilo.css";
 import "./xoxo.css";
+import "./quince.css";
 import CorteServicio from "@/components/invitacion/CorteServicio";
 
 /* Dos familias y ninguna más.
@@ -105,7 +106,8 @@ const windsong = WindSong({ variable: "--font-windsong", subsets: ["latin"], wei
 const pincelSeco = Comforter_Brush({ variable: "--font-seco", subsets: ["latin"], weight: "400", display: "swap", preload: false });
 const italiana = Italiana({ variable: "--font-italiana", subsets: ["latin"], weight: "400", display: "swap", preload: false });
 const italianno = Italianno({ variable: "--font-italianno", subsets: ["latin"], weight: "400", display: "swap", preload: false });
+const cormorantSc = Cormorant_SC({ variable: "--font-cormorant-sc", subsets: ["latin"], weight: ["500", "600"], display: "swap", preload: false });
 
 export default function InvitacionLayout({ children }: { children: React.ReactNode }) {
-  return <div className={`inv ${pinyon.variable} ${cormorant.variable} ${bodoni.variable} ${mono.variable} ${mano.variable} ${firma.variable} ${pincel.variable} ${birome.variable} ${fraunces.variable} ${instrument.variable} ${newsreader.variable} ${arvo.variable} ${alfa.variable} ${frank.variable} ${delafield.variable} ${dmSerif.variable} ${dmSans.variable} ${windsong.variable} ${pincelSeco.variable} ${italiana.variable} ${italianno.variable}`}>{children}<CorteServicio /></div>;
+  return <div className={`inv ${pinyon.variable} ${cormorant.variable} ${bodoni.variable} ${mono.variable} ${mano.variable} ${firma.variable} ${pincel.variable} ${birome.variable} ${fraunces.variable} ${instrument.variable} ${newsreader.variable} ${arvo.variable} ${alfa.variable} ${frank.variable} ${delafield.variable} ${dmSerif.variable} ${dmSans.variable} ${windsong.variable} ${pincelSeco.variable} ${italiana.variable} ${italianno.variable} ${cormorantSc.variable}`}>{children}<CorteServicio /></div>;
 }

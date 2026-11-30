@@ -128,6 +128,22 @@ export const DISENOS: Diseno[] = [
     enlace: "/i/emilia-15",
   },
   {
+    id: 27,
+    tipo: "cumples",
+    nombre: "Arco de rosas",
+    imagen: "/invitaciones/xv-arco/miniatura.webp",
+    acento: "#8c6f35",
+    enlace: "/i/xv-arco",
+  },
+  {
+    id: 28,
+    tipo: "cumples",
+    nombre: "Moño",
+    imagen: "/invitaciones/xv-mono/miniatura.webp",
+    acento: "#6b1d36",
+    enlace: "/i/xv-mono",
+  },
+  {
     id: 6,
     tipo: "cumples",
     nombre: "Cerámica",

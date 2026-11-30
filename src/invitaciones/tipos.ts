@@ -49,6 +49,8 @@ export type Pregunta = {
   q: string;
   opciones: string[];
   correcta: number;
+  /** Lo que se cuenta al responder, sea cual sea la respuesta. */
+  dato?: string;
 };
 
 export type Logistica = {
@@ -455,7 +457,7 @@ export type InvitacionRasgado = InvitacionBase & {
  */
 export type FotoEscena = { src: string; alt: string; foco?: string };
 export type InvitacionEscena = InvitacionBase & {
-  estilo: "cupido" | "hilo" | "dijosi" | "vinilo" | "xoxo";
+  estilo: "cupido" | "hilo" | "dijosi" | "vinilo" | "xoxo" | "arco" | "mono" | "sobre";
   escena: {
     compartir: string;
     /** Título del evento en el calendario. */
@@ -471,6 +473,13 @@ export type InvitacionEscena = InvitacionBase & {
     bebidas?: string[];
     /** XOXO: las palabras imantadas. */
     palabras?: string[];
+    /** Sobre (XV): las iniciales del sello. */
+    monograma?: [string, string];
+    lacre?: string;
+    /** XV: pedidos con título. */
+    deseos?: { titulo: string; texto: string }[];
+    /** XV: padres y padrinos. */
+    padres?: { titulo: string; nombres: string[] }[];
     gracias: string;
   };
 };

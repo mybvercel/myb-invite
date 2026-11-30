@@ -16,6 +16,7 @@ import { rosa } from "./demo/rosa";
 import { noir } from "./demo/noir";
 import { rasgado } from "./demo/rasgado";
 import { cupido, hiloRojo, dijoQueSi, vinilo, xoxo } from "./demo/referencias";
+import { quince } from "./demo/quince";
 
 /**
  * Registro único de invitaciones. Las demos y las de clientes conviven acá
@@ -24,7 +25,7 @@ import { cupido, hiloRojo, dijoQueSi, vinilo, xoxo } from "./demo/referencias";
  *
  * Al sumar una invitación: importarla arriba y agregarla a la lista.
  */
-const INVITACIONES: Invitacion[] = [rosa, luisYJulieta, garabato, cinta, mesa, ariel, valentina, benjamin, tomer, sobremesa, orbita, jardin, cincuenta, privado, platos, noir, rasgado, cupido, hiloRojo, dijoQueSi, vinilo, xoxo];
+const INVITACIONES: Invitacion[] = [rosa, luisYJulieta, garabato, cinta, mesa, ariel, valentina, benjamin, tomer, sobremesa, orbita, jardin, cincuenta, privado, platos, noir, rasgado, cupido, hiloRojo, dijoQueSi, vinilo, xoxo, ...quince];
 
 export const buscarInvitacion = (slug: string) =>
   INVITACIONES.find((i) => i.slug === slug);

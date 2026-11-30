@@ -19,12 +19,13 @@ function Opcion({ activa, varias, onClick, children }: { activa: boolean; varias
  * La confirmación de las invitaciones por referencia. Preguntas numeradas, una
  * debajo de la otra, y sólo aparece lo que corresponde según la respuesta.
  */
-export default function Formulario({ datos, personal, listo, textoEnviar = "Confirmar asistencia" }: {
+export default function Formulario({ datos, personal, listo, textoEnviar = "Confirmar asistencia", textoNota = "Unas palabras para los novios" }: {
   datos: InvitacionEscena;
   personal?: Personal;
   /** Lo que se ve al quedar guardada la respuesta. */
   listo: (asiste: boolean, personas: number) => React.ReactNode;
   textoEnviar?: string;
+  textoNota?: string;
 }) {
   const r = usarRsvp({ slug: datos.slug, personal });
   const [nota, setNota] = useState("");
@@ -105,7 +106,7 @@ export default function Formulario({ datos, personal, listo, textoEnviar = "Conf
       </div>
 
       <label className="cm-campo">
-        <span>Unas palabras para los novios</span>
+        <span>{textoNota}</span>
         <textarea rows={3} maxLength={300} value={nota} onChange={(e) => { setNota(e.target.value); juntar(e.target.value, bebidas); }} placeholder="Opcional" />
       </label>
 

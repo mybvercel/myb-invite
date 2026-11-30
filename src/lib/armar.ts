@@ -25,7 +25,7 @@ export const EVENTOS: EventoArmar[] = [
   { id: "mitzva", foto: "/invitaciones/armar/mitzva.webp", tipo: "cumples", titulo: "Bar o Bat Mitzvá", mensaje: "Bar Mitzvá", modelos: [6, 7, 5], preguntaNombre: "¿Qué nombre va en la invitación?", campoA: "Su nombre" },
   { id: "cumple", foto: "/invitaciones/armar/cumple.webp", tipo: "cumples", titulo: "Cumpleaños", mensaje: "Cumpleaños", modelos: [10], preguntaNombre: "¿Quién cumple?", campoA: "Su nombre" },
   { id: "empresa", foto: "/invitaciones/armar/empresa.webp", tipo: "profesional", titulo: "Evento ejecutivo", mensaje: "Evento ejecutivo", modelos: [8, 9, 12, 13, 14], preguntaNombre: "¿Quién invita?", campoA: "Tu empresa o marca" },
-  { id: "quince", foto: "/invitaciones/armar/quince.webp", tipo: "cumples", titulo: "Cumpleaños de 15", mensaje: "Cumpleaños de 15", modelos: [4, 11], preguntaNombre: "¿Cómo se llama tu hija?", campoA: "Su nombre" },
+  { id: "quince", foto: "/invitaciones/armar/quince.webp", tipo: "cumples", titulo: "Cumpleaños de 15", mensaje: "Cumpleaños de 15", modelos: [4, 11, 27, 28], preguntaNombre: "¿Cómo se llama tu hija?", campoA: "Su nombre" },
 ];
 
 /**
