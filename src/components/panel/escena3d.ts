@@ -306,19 +306,20 @@ function textura(tipo: Material3D): Textura {
 function materialPiso(tipo: Material3D, extra: THREE.MeshStandardMaterialParameters = {}, opciones: { soloRelieve?: boolean; dibujada?: boolean } = {}) {
   // La textura real (foto PBR de Poly Haven) si ya bajó; mientras, la dibujada.
   const real = tipo === "agua" || tipo === "pista-led" || opciones.dibujada ? null : texturaReal(tipo === "afuera" ? "pasto" : tipo);
-  if (real)
-    return new THREE.MeshStandardMaterial({
+  if (real) {
+    const m = new THREE.MeshStandardMaterial({
       // Telas: sólo el tejido (relieve), con el color que se elija; la foto trae su propio color.
       map: opciones.soloRelieve ? null : real.map,
       normalMap: real.normal,
       roughnessMap: real.rugosidad,
       normalScale: new THREE.Vector2(0.8, 0.8),
-      // Los mapas de Poly Haven son brillantes para un salón con sol bajo: sin esto, manchones de reflejo.
       roughness: tipo === "marmol" ? 1.1 : 1.6,
       metalness: 0,
       ...(tipo === "afuera" ? { color: "#c7d3ba" } : {}),
       ...extra,
     });
+    return conRugosidadMinima(m, tipo === "marmol" ? 0.35 : 0.6);
+  }
   const t = textura(tipo);
   return new THREE.MeshStandardMaterial({
     map: t.map,
@@ -328,6 +329,21 @@ function materialPiso(tipo: Material3D, extra: THREE.MeshStandardMaterialParamet
     metalness: 0,
     ...extra,
   });
+}
+
+/**
+ * Rugosidad mínima garantizada. Los mapas de rugosidad de las fotos traen
+ * zonas casi espejadas (0,1-0,2): en un piso, reflejan el sol, la luna o un
+ * foco como un punto que el bloom convierte en manchón. Con un piso de
+ * verdad (parquet encerado, porcelanato) eso no pasa: nunca baja de `min`.
+ */
+function conRugosidadMinima<T extends THREE.MeshStandardMaterial>(m: T, min: number) {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+	roughnessFactor = max( roughnessFactor, ${min.toFixed(2)} );`);
+  };
+  m.customProgramCacheKey = () => `rugosidad-minima-${min}`;
+  return m;
 }
 
 /* ── Piezas sueltas ───────────────────────────────────────────────── */

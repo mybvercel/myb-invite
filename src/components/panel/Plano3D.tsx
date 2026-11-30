@@ -45,6 +45,11 @@ type Prefs = { momento: Momento; paredes: Paredes; techo: boolean };
 
 const PREFS: Prefs = { momento: "dia", paredes: "recortadas", techo: false };
 
+/** Lo más brillante que puede dar el cielo; el umbral del bloom de día queda por encima. */
+const CIELO_MAX = 1.15;
+/** El cielo de three viene en valores muy altos: se baja de escala (conserva el degradé) antes de limitarlo. */
+const CIELO_ESCALA = 0.16;
+
 /** Siempre la misma cantidad de luces: cambiar cuántas hay obliga a recompilar todo (y se traba). */
 const LUCES = 8;
 
@@ -179,6 +184,13 @@ export function Plano3D({ salon, ocupacion, seleccion, onSeleccionar, onMover, o
 
     const cielo = new Sky();
     cielo.scale.setScalar(800);
+    // El disco solar del cielo de three llega a ~60.000 veces el blanco (760 × hasta 80): casi el
+    // máximo de los cuadros intermedios. El bloom lo desparrama y, con el sol bajo del atardecer a
+    // la altura de la vista, lava la pantalla entera. Se limita en el origen: el sol se ve blanco y
+    // con halo, pero nunca por encima de CIELO_MAX: así el bloom (umbral más alto) toma sólo
+    // las fuentes de luz de la escena (focos, velas, faroles) y jamás el cielo.
+    cielo.material.fragmentShader = cielo.material.fragmentShader.replace(/gl_FragColor\s*=\s*vec4\(\s*texColor\s*,\s*1\.0\s*\);/, `gl_FragColor = vec4( min( texColor * ${CIELO_ESCALA.toFixed(3)}, vec3( ${CIELO_MAX.toFixed(2)} ) ), 1.0 );`);
+    cielo.material.needsUpdate = true;
     escena.add(cielo);
 
     // Estrellas para la noche: fijas, para que no cambien al rearmar.
@@ -737,7 +749,9 @@ function aplicarMomento(m: Motor, p: Prefs) {
   });
 
   m.bloom.strength = k.bloom;
-  m.bloom.threshold = noche ? 0.86 : 0.95;
+  // De noche no hay cielo: umbral bajo para que brillen los focos. De día y al atardecer,
+  // por encima de lo que puede dar el cielo (CIELO_MAX): sólo brillan las fuentes de luz.
+  m.bloom.threshold = noche ? 0.86 : CIELO_MAX + 0.15;
   if (m.armado?.techo) m.armado.techo.visible = p.techo;
 }
 
