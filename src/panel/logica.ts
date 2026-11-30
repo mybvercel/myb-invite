@@ -3,6 +3,7 @@ import { areaPieza, areaPoligono, contornoSalon, ladoDe, lugarCercano, lugarVali
 import {
   AJUSTES_INICIALES,
   CENTROS,
+  MANTELES,
   FORMAS_DE,
   FORMAS_SALON,
   LUCES_SALON,
@@ -337,6 +338,9 @@ export const CATALOGO: Record<Clase, Ficha> = {
   entrada: { tipo: "estructura", nombre: "Entrada", ancho: 2.5, largo: 0.6 },
   // El camino de los novios. Las mesas no se ponen encima, pero se camina.
   alfombra: { tipo: "estructura", nombre: "Alfombra", ancho: 1.4, largo: 8 },
+  living: { tipo: "estructura", nombre: "Living", ancho: 3.4, largo: 2.6 },
+  mesaalta: { tipo: "estructura", nombre: "Mesa alta", ancho: 0.8, largo: 0.8 },
+  escalera: { tipo: "estructura", nombre: "Escalera", ancho: 2.4, largo: 1.8 },
   estructura: { tipo: "estructura", nombre: "Estructura", ancho: 2, largo: 2 },
 
   exterior: { tipo: "zona", nombre: "Jardín", ancho: 10, largo: 8 },
@@ -347,14 +351,16 @@ export const CATALOGO: Record<Clase, Ficha> = {
   planta: { tipo: "deco", nombre: "Planta", ancho: 1, largo: 1 },
   luz: { tipo: "deco", nombre: "Luz", ancho: 0.5, largo: 0.5 },
   arco: { tipo: "deco", nombre: "Arco de ceremonia", ancho: 2.4, largo: 0.6 },
+  cartel: { tipo: "deco", nombre: "Cartel de bienvenida", ancho: 0.9, largo: 0.6 },
+  fogonero: { tipo: "deco", nombre: "Fogonero", ancho: 1.5, largo: 1.5 },
 };
 
 export const CLASES_MESA: Clase[] = ["redonda", "rectangular", "imperial"];
-export const CLASES_ESTRUCTURA: Clase[] = ["pista", "escenario", "dj", "barra", "dulce", "alfombra", "entrada", "columna", "bano", "cocina", "estructura"];
+export const CLASES_ESTRUCTURA: Clase[] = ["pista", "escenario", "dj", "barra", "dulce", "living", "mesaalta", "alfombra", "entrada", "escalera", "columna", "bano", "cocina", "estructura"];
 export const CLASES_ZONA: Clase[] = ["exterior", "galeria"];
 /** Lo que va en el terreno, fuera del salón. */
 export const CLASES_AFUERA: Clase[] = ["exterior", "galeria", "pileta"];
-export const CLASES_DECO: Clase[] = ["flores", "planta", "luz", "arco"];
+export const CLASES_DECO: Clase[] = ["flores", "planta", "luz", "arco", "cartel", "fogonero"];
 
 /**
  * Sillas que entran en una mesa. Redonda: una persona cada 47 cm de
@@ -909,6 +915,7 @@ export function sanearDoc(bruto: unknown, previo: DocPanel): DocPanel | null {
     ...si("luces", unoDe(s.luces, LUCES_SALON)),
     ...si("sillas", unoDe(s.sillas, SILLAS)),
     ...si("centros", unoDe(s.centros, CENTROS)),
+    ...si("manteles", unoDe(s.manteles, MANTELES)),
     ...(s.ventanales === true ? { ventanales: true } : {}),
     elementos: (Array.isArray(s.elementos) ? s.elementos : []).slice(0, 400).flatMap((x): Elemento[] => {
       const e = x as Record<string, unknown>;

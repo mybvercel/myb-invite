@@ -268,3 +268,19 @@
 @media (prefers-reduced-motion: reduce) { .pnl-previa, .pnl-previa__cuadro::after { animation: none; } }
 .pnl-salon__botones .pnl-chip[draggable="true"] { cursor: grab; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; }
 .pnl-salon__botones .pnl-chip[draggable="true"]:active { cursor: grabbing; }
+.pnl-m-mesaalta__pie { fill: var(--mantel-borde); }
+.pnl-m-escalera__base { fill: color-mix(in oklab, var(--marca) 6%, #e9e6e0); stroke: var(--madera-oscura); stroke-width: 0.04; }
+.pnl-m-escalera__escalon { stroke: var(--madera-oscura); stroke-width: 0.025; opacity: 0.7; }
+.pnl-m-escalera__flecha { fill: none; stroke: var(--tinta-2); stroke-width: 0.05; stroke-linecap: round; stroke-linejoin: round; }
+.pnl-m-cartel { fill: var(--madera-oscura); }
+.pnl-m-fogonero__piedra { fill: #a8a39a; stroke: rgba(0, 0, 0, 0.2); stroke-width: 0.03; }
+.pnl-m-fogonero__fuego { fill: #f0a23c; opacity: 0.85; }
+.pnl-3d__bajando { position: absolute; right: 0.75rem; bottom: 0.75rem; margin: 0; padding: 0.4rem 0.7rem; border-radius: var(--radio); background: color-mix(in srgb, var(--superficie) 90%, transparent); box-shadow: var(--sombra); font-size: 0.8125rem; color: var(--tinta-2); pointer-events: none; }
+.pnl-3d__creditos { position: absolute; right: 0.6rem; bottom: 0.3rem; margin: 0; font-size: 0.625rem; color: rgba(255, 255, 255, 0.78); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+.pnl-3d__creditos a { color: inherit; }
+.pnl-3d:has(.pnl-3d__bajando) .pnl-3d__creditos { display: none; }
+@media (max-width: 640px) { .pnl-3d__creditos { left: 0.6rem; right: auto; bottom: 3.4rem; } }
+.pnl-piso--espiga { --base: color-mix(in oklab, var(--marca) 8%, #d6bb97); --j: rgba(110, 78, 46, 0.3); }
+.pnl-piso--terrazo { --base: color-mix(in oklab, var(--marca) 3%, #ece8e1); --j: rgba(120, 110, 100, 0.45); }
+.pnl-piso--ladrillo { --base: color-mix(in oklab, var(--marca) 6%, #c99a83); --j: rgba(255, 255, 255, 0.45); }
+.pnl-piso--arena { --base: color-mix(in oklab, var(--marca) 4%, #eadcc0); --j: rgba(120, 100, 60, 0.3); }

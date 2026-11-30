@@ -1,0 +1,15 @@
+Modelos y texturas 3D del salón
+
+Poly Haven (https://polyhaven.com) — CC0, dominio público.
+  Sillas, sillones, sofás, mesas de madera, arañas, faroles, farolas, candelabros,
+  plantas en maceta, floreros, pizarrón, espejo, botellas, copas, puerta, portón,
+  fogonero y todas las texturas de pisos, paredes, manteles y pileta.
+
+Amazon Berkeley Objects (https://amazon-berkeley-objects.s3.amazonaws.com/index.html)
+  — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Atribución:
+  "Amazon Berkeley Objects", Collins et al., Amazon.com, Inc.
+  silla-plegable.glb (AmazonCommercial Classic Folding Chair), farol-abo.glb
+  (Stone & Beam Rustic Faux Wood Lantern), faroles-velas.glb (Stone & Beam
+  Farmhouse Candle Holder Lantern). Modificados: escala, compresión y texturas reducidas.
+
+Optimizados con glTF-Transform (meshopt + WebP).

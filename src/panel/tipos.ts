@@ -117,6 +117,9 @@ export type Clase =
   | "cocina"
   | "entrada"
   | "alfombra"
+  | "living"
+  | "mesaalta"
+  | "escalera"
   | "estructura"
   // Afuera: van en el terreno, fuera de las paredes del salón
   | "exterior"
@@ -126,7 +129,9 @@ export type Clase =
   | "flores"
   | "planta"
   | "luz"
-  | "arco";
+  | "arco"
+  | "cartel"
+  | "fogonero";
 
 export type Tipo = "mesa" | "estructura" | "zona" | "deco";
 
@@ -172,9 +177,17 @@ export const VARIANTES: Partial<Record<Clase, { id: string; nombre: string }[]>>
     { id: "cipres", nombre: "Ciprés" },
     { id: "topiario", nombre: "Topiario en maceta" },
     { id: "maceta", nombre: "Maceta con verde" },
+    { id: "ficus", nombre: "Planta alta en maceta de barro" },
+    { id: "hojas", nombre: "Planta de hojas grandes" },
+    { id: "pachira", nombre: "Pachira" },
+    { id: "aloe", nombre: "Aloe en maceta blanca" },
   ],
   luz: [
     { id: "farol", nombre: "Farol de pie" },
+    { id: "farola", nombre: "Farola antigua" },
+    { id: "farol-madera", nombre: "Farol de madera en el piso" },
+    { id: "farol-antiguo", nombre: "Farol de aceite" },
+    { id: "faroles-velas", nombre: "Faroles con velas" },
     { id: "candelabro", nombre: "Candelabro" },
     { id: "antorcha", nombre: "Antorcha" },
     { id: "velas", nombre: "Velas en el piso" },
@@ -194,6 +207,38 @@ export const VARIANTES: Partial<Record<Clase, { id: string; nombre: string }[]>>
     { id: "damero", nombre: "Damero" },
     { id: "led", nombre: "Luces LED" },
     { id: "madera", nombre: "Madera" },
+    { id: "marmol", nombre: "Mármol" },
+  ],
+  entrada: [
+    { id: "abierta", nombre: "Abertura" },
+    { id: "madera", nombre: "Puerta de madera" },
+    { id: "porton", nombre: "Portón de hierro" },
+  ],
+  escenario: [
+    { id: "simple", nombre: "Tarima" },
+    { id: "truss", nombre: "Con truss y luces" },
+    { id: "led", nombre: "Con pantalla LED" },
+  ],
+  dj: [
+    { id: "cabina", nombre: "Cabina" },
+    { id: "truss", nombre: "Cabina con truss y luces" },
+  ],
+  living: [
+    { id: "clasico", nombre: "Clásico" },
+    { id: "chester", nombre: "Chester negro" },
+    { id: "moderno", nombre: "Moderno" },
+  ],
+  mesaalta: [
+    { id: "funda", nombre: "Con funda blanca" },
+    { id: "madera", nombre: "De madera" },
+  ],
+  escalera: [
+    { id: "marmol", nombre: "Mármol" },
+    { id: "madera", nombre: "Madera" },
+  ],
+  cartel: [
+    { id: "pizarron", nombre: "Pizarrón de bienvenida" },
+    { id: "espejo", nombre: "Espejo de bienvenida" },
   ],
 };
 
@@ -253,19 +298,23 @@ export type Elemento = {
    El del salón y el de cada zona (jardín, galería). Se dibujan en el plano y
    en la vista 3D con el mismo patrón. */
 
-export type Piso = "porcelanato" | "madera" | "marmol" | "cemento" | "damero" | "pasto" | "deck" | "laja" | "adoquin" | "grava";
+export type Piso = "porcelanato" | "madera" | "espiga" | "marmol" | "terrazo" | "cemento" | "damero" | "pasto" | "deck" | "laja" | "adoquin" | "ladrillo" | "grava" | "arena";
 
 export const PISOS: { id: Piso; nombre: string; afuera: boolean }[] = [
   { id: "porcelanato", nombre: "Porcelanato", afuera: false },
   { id: "madera", nombre: "Parquet de madera", afuera: false },
+  { id: "espiga", nombre: "Parquet en espiga", afuera: false },
   { id: "marmol", nombre: "Mármol", afuera: false },
+  { id: "terrazo", nombre: "Terrazo", afuera: false },
   { id: "cemento", nombre: "Cemento alisado", afuera: false },
   { id: "damero", nombre: "Calcáreo damero", afuera: false },
   { id: "pasto", nombre: "Pasto", afuera: true },
   { id: "deck", nombre: "Deck de madera", afuera: true },
   { id: "laja", nombre: "Laja de piedra", afuera: true },
   { id: "adoquin", nombre: "Adoquín", afuera: true },
+  { id: "ladrillo", nombre: "Ladrillo", afuera: true },
   { id: "grava", nombre: "Piedra partida", afuera: true },
+  { id: "arena", nombre: "Arena (playa)", afuera: true },
 ];
 
 /** El piso que tiene una zona cuando nadie lo eligió. */
@@ -296,28 +345,44 @@ export const TECHOS_SALON: { id: TechoSalon; nombre: string }[] = [
   { id: "abierto", nombre: "Al aire libre" },
 ];
 
-export type LucesSalon = "calidas" | "guirnaldas" | "aranas" | "velas";
+export type LucesSalon = "calidas" | "guirnaldas" | "aranas" | "velas" | "aranas-velas" | "faroles-colgantes";
 export const LUCES_SALON: { id: LucesSalon; nombre: string }[] = [
   { id: "calidas", nombre: "Luz cálida general" },
   { id: "guirnaldas", nombre: "Guirnaldas de focos" },
   { id: "aranas", nombre: "Arañas de cristal" },
   { id: "velas", nombre: "Velas en las mesas" },
+  { id: "aranas-velas", nombre: "Arañas de velas" },
+  { id: "faroles-colgantes", nombre: "Faroles colgantes" },
 ];
 
-export type EstiloSilla = "tiffany" | "crossback" | "ghost" | "plegable";
+export type EstiloSilla = "tiffany" | "crossback" | "ghost" | "plegable" | "comedor" | "blanca" | "vintage" | "luis";
 export const SILLAS: { id: EstiloSilla; nombre: string }[] = [
   { id: "tiffany", nombre: "Tiffany dorada" },
   { id: "crossback", nombre: "Crossback de madera" },
   { id: "ghost", nombre: "Ghost transparente" },
   { id: "plegable", nombre: "Plegable blanca" },
+  { id: "comedor", nombre: "Tapizada de cuero" },
+  { id: "blanca", nombre: "Madera blanca" },
+  { id: "vintage", nombre: "Vintage celeste" },
+  { id: "luis", nombre: "Luis XV tapizada" },
 ];
 
-export type Centro = "bajos" | "altos" | "velas" | "ninguno";
+export type Centro = "bajos" | "altos" | "velas" | "florero" | "faroles" | "candelabros" | "ninguno";
 export const CENTROS: { id: Centro; nombre: string }[] = [
   { id: "bajos", nombre: "Flores bajas" },
   { id: "altos", nombre: "Arreglos altos" },
+  { id: "florero", nombre: "Florero con flores" },
+  { id: "candelabros", nombre: "Candelabros de bronce" },
+  { id: "faroles", nombre: "Faroles con velas" },
   { id: "velas", nombre: "Velas" },
   { id: "ninguno", nombre: "Sin centro" },
+];
+
+export type Mantel = "blanco" | "lino" | "madera";
+export const MANTELES: { id: Mantel; nombre: string }[] = [
+  { id: "blanco", nombre: "Mantel blanco" },
+  { id: "lino", nombre: "Mantel de lino" },
+  { id: "madera", nombre: "Sin mantel (madera)" },
 ];
 
 export type Salon = {
@@ -337,6 +402,7 @@ export type Salon = {
   luces?: LucesSalon;
   sillas?: EstiloSilla;
   centros?: Centro;
+  manteles?: Mantel;
   /** Paredes con ventanales de vidrio. */
   ventanales?: boolean;
 };

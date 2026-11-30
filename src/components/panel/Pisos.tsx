@@ -46,6 +46,25 @@ export function DefsPisos() {
       <pattern id="pnlp-adoquin" width="0.4" height="0.2" patternUnits="userSpaceOnUse">
         <path d="M0 0H0.4M0 0.1H0.4M0 0V0.1M0.2 0.1V0.2" className="pnl-piso__junta" />
       </pattern>
+      <pattern id="pnlp-espiga" width="0.6" height="0.6" patternUnits="userSpaceOnUse">
+        <path d="M0 0.3L0.3 0L0.6 0.3M0 0.6L0.3 0.3L0.6 0.6M0.15 0.15L0.3 0.3M0.45 0.15L0.3 0.3M0.15 0.45L0.3 0.6M0.45 0.45L0.3 0.6" className="pnl-piso__junta" />
+      </pattern>
+      <pattern id="pnlp-terrazo" width="0.5" height="0.5" patternUnits="userSpaceOnUse">
+        <circle cx="0.08" cy="0.1" r="0.018" className="pnl-piso__grano" />
+        <circle cx="0.3" cy="0.06" r="0.012" className="pnl-piso__oscuro" />
+        <circle cx="0.4" cy="0.3" r="0.02" className="pnl-piso__grano" />
+        <circle cx="0.18" cy="0.38" r="0.014" className="pnl-piso__oscuro" />
+        <circle cx="0.27" cy="0.22" r="0.01" className="pnl-piso__grano" />
+      </pattern>
+      <pattern id="pnlp-ladrillo" width="0.5" height="0.2" patternUnits="userSpaceOnUse">
+        <path d="M0 0H0.5M0 0.1H0.5M0 0V0.1M0.25 0.1V0.2" className="pnl-piso__junta" />
+      </pattern>
+      <pattern id="pnlp-arena" width="0.4" height="0.4" patternUnits="userSpaceOnUse">
+        <circle cx="0.05" cy="0.08" r="0.008" className="pnl-piso__grano" />
+        <circle cx="0.22" cy="0.15" r="0.006" className="pnl-piso__grano" />
+        <circle cx="0.33" cy="0.31" r="0.008" className="pnl-piso__grano" />
+        <circle cx="0.12" cy="0.3" r="0.006" className="pnl-piso__grano" />
+      </pattern>
       <pattern id="pnlp-grava" width="0.3" height="0.3" patternUnits="userSpaceOnUse">
         <circle cx="0.05" cy="0.06" r="0.025" className="pnl-piso__grano" />
         <circle cx="0.18" cy="0.12" r="0.02" className="pnl-piso__grano" />

@@ -29,6 +29,7 @@ import {
   formaDe,
   LUCES_SALON,
   LUCES_ZONA,
+  MANTELES,
   NOMBRE_FORMA,
   PISOS,
   pisoDeZona,
@@ -403,6 +404,7 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
             <Elegir rotulo="Luces" valor={salon.luces ?? "calidas"} opciones={LUCES_SALON} onCambiar={(v) => ponerSalon({ luces: v })} />
             <Elegir rotulo="Sillas" valor={salon.sillas ?? "tiffany"} opciones={SILLAS} onCambiar={(v) => ponerSalon({ sillas: v })} />
             <Elegir rotulo="Centros de mesa" valor={salon.centros ?? "bajos"} opciones={CENTROS} onCambiar={(v) => ponerSalon({ centros: v })} />
+            <Elegir rotulo="Manteles" valor={salon.manteles ?? "blanco"} opciones={MANTELES} onCambiar={(v) => ponerSalon({ manteles: v })} />
             <label className="pnl-check pnl-salon__ventanales">
               <input type="checkbox" checked={!!salon.ventanales} onChange={(e) => ponerSalon({ ventanales: e.target.checked || undefined })} />
               Paredes con ventanales

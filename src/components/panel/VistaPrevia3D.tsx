@@ -6,7 +6,8 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { medidaSalon } from "@/panel/buscar";
 import { CATALOGO, capacidadSugerida } from "@/panel/logica";
 import type { Clase, Elemento, Salon } from "@/panel/tipos";
-import { armarSuelta } from "./escena3d";
+import { armarSuelta, necesarios } from "./escena3d";
+import { cargar } from "./recursos3d";
 import { colorCss } from "./Plano3D";
 
 /**
@@ -61,10 +62,12 @@ function sombraPiso(radio: number) {
 function vaciar(o: THREE.Object3D) {
   o.traverse((x) => {
     const m = x as THREE.Mesh;
-    m.geometry?.dispose();
+    if (m.geometry && !m.geometry.userData.compartido) m.geometry.dispose();
     const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
     for (const mat of mats) {
-      (mat as THREE.MeshBasicMaterial).map?.dispose();
+      if (mat.userData.compartido) continue;
+      const map = (mat as THREE.MeshBasicMaterial).map;
+      if (map && !map.userData.compartido) map.dispose();
       mat.dispose();
     }
   });
@@ -125,7 +128,16 @@ export function VistaPrevia3D({ previa, salon }: { previa: Previa | null; salon:
     const caja = lienzo.current;
     if (!m || !clase || !caja) return;
     caja.appendChild(m.renderer.domElement);
+    let vivo = true;
+    let cuadro = 0;
+    let soporte: THREE.Group | null = null;
     const e = muestra(clase);
+    // Primero bajan los modelos reales de esta pieza (con el estilo de sillas y centros del salón).
+    void cargar(necesarios({ ...salon, elementos: [e] })).then(() => {
+      if (!vivo) return;
+      soporte = mostrar();
+    });
+    const mostrar = () => {
     const pieza = armarSuelta(salon, e, { marca: colorCss(caja, "--marca", "#7a5c48") }, 0);
     const soporte = new THREE.Group();
     soporte.add(pieza);
@@ -142,9 +154,7 @@ export function VistaPrevia3D({ previa, salon }: { previa: Previa | null; salon:
     m.camara.lookAt(0, tam.y * 0.38, 0);
 
     const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let cuadro = 0;
     let antes = performance.now();
-    let vivo = true;
     // Compilar antes de mostrar: la primera vuelta no se traba.
     void m.renderer.compileAsync(m.escena, m.camara).then(() => {
       if (!vivo) return;
@@ -160,11 +170,15 @@ export function VistaPrevia3D({ previa, salon }: { previa: Previa | null; salon:
       soporte.rotation.y = -0.6;
       cuadro = requestAnimationFrame(girar);
     });
+    return soporte;
+    };
     return () => {
       vivo = false;
       cancelAnimationFrame(cuadro);
-      m.escena.remove(soporte);
-      vaciar(soporte);
+      if (soporte) {
+        m.escena.remove(soporte);
+        vaciar(soporte);
+      }
     };
   }, [clase, salon]);
 

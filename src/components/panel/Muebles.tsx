@@ -758,6 +758,39 @@ export function Mueble({ e, n, frente }: { e: Elemento; n: number; frente: Frent
       return <Arco e={e} />;
     case "pileta":
       return <Pileta e={e} />;
+    case "living":
+      return <Living e={e} />;
+    case "mesaalta":
+      return (
+        <g className="pnl-m-mesaalta">
+          <circle cx={0.05} cy={0.07} r={Math.min(ancho(e), largo(e)) / 2} className="pnl-m-sombra" />
+          <circle r={Math.min(ancho(e), largo(e)) / 2} className="pnl-m-mantel" />
+          <circle r={Math.min(ancho(e), largo(e)) / 5} className="pnl-m-mesaalta__pie" />
+        </g>
+      );
+    case "escalera": {
+      const w = ancho(e);
+      const h = largo(e);
+      const n = Math.max(3, Math.round(h / 0.3));
+      return (
+        <g className="pnl-m-escalera">
+          <rect x={-w / 2} y={-h / 2} width={w} height={h} className="pnl-m-escalera__base" />
+          {Array.from({ length: n - 1 }, (_, i) => <line key={i} x1={-w / 2} x2={w / 2} y1={-h / 2 + (h / n) * (i + 1)} y2={-h / 2 + (h / n) * (i + 1)} className="pnl-m-escalera__escalon" />)}
+          <path d={`M0 ${h / 2 - 0.2}V${-h / 2 + 0.25}M-0.15 ${-h / 2 + 0.45}L0 ${-h / 2 + 0.25}L0.15 ${-h / 2 + 0.45}`} className="pnl-m-escalera__flecha" />
+        </g>
+      );
+    }
+    case "cartel":
+      return <rect x={-ancho(e) / 2} y={-0.06} width={ancho(e)} height={0.12} rx={0.03} className="pnl-m-cartel" />;
+    case "fogonero": {
+      const r = Math.min(ancho(e), largo(e)) / 2;
+      return (
+        <g className="pnl-m-fogonero">
+          <circle r={r} className="pnl-m-fogonero__piedra" />
+          <circle r={r * 0.62} className="pnl-m-fogonero__fuego" />
+        </g>
+      );
+    }
   }
   // Las de siempre tienen su dibujo detallado; con otra forma, el dibujo general.
   if (e.tipo === "estructura" && formaDe(e) !== "rect") return <ConForma e={e} />;

@@ -12,7 +12,8 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { ocupa } from "@/panel/geometria";
 import { encerrar } from "@/panel/logica";
 import type { Clase, Elemento, Salon } from "@/panel/tipos";
-import { ALTO_PARED, armarEscena, armarSuelta, liberarTexturas, type Escena } from "./escena3d";
+import { ALTO_PARED, armarEscena, armarSuelta, liberarTexturas, necesarios, type Escena } from "./escena3d";
+import { cargar } from "./recursos3d";
 
 /**
  * El salón en 3D, como una maqueta: cielo real de día, atardecer o noche,
@@ -109,6 +110,9 @@ export function Plano3D({ salon, ocupacion, seleccion, onSeleccionar, onMover, o
   const [prefs, setPrefs] = useState<Prefs>(leerPrefs);
   const [error, setError] = useState(() => !document.createElement("canvas").getContext("webgl2"));
   const [soltando, setSoltando] = useState(false);
+  /** Sube cada vez que terminan de bajar modelos o texturas reales: se rearma con ellos. */
+  const [bajados, setBajados] = useState(0);
+  const [bajando, setBajando] = useState(false);
   const prefsRef = useRef(prefs);
   // Lo último que llegó por props, para los eventos del lienzo (que se atan una sola vez).
   const vivo = useRef({ salon, ocupacion, seleccion, onSeleccionar, onMover, onSoltar });
@@ -410,7 +414,19 @@ export function Plano3D({ salon, ocupacion, seleccion, onSeleccionar, onMover, o
     aplicarMomento(m, prefsRef.current);
     marcar(m, salon, vivo.current.seleccion);
     m.dibujar();
-  }, [salon, ocupacion]);
+    // Lo real que falte (sillas, arañas, texturas) baja aparte; mientras, se ve lo dibujado por código.
+    let vigente = true;
+    const p = cargar(necesarios(salon));
+    queueMicrotask(() => vigente && setBajando(true));
+    void p.then((nuevo) => {
+      if (!vigente) return;
+      setBajando(false);
+      if (nuevo) setBajados((n) => n + 1);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [salon, ocupacion, bajados]);
 
   /* La pieza elegida: un marco en el piso del color del panel. */
   useEffect(() => {
@@ -498,6 +514,14 @@ export function Plano3D({ salon, ocupacion, seleccion, onSeleccionar, onMover, o
         )}
       </div>
       {soltando && <p className="pnl-3d__aviso">Soltala donde la quieras</p>}
+      {bajando && (
+        <p className="pnl-3d__bajando" role="status">
+          Cargando muebles y texturas…
+        </p>
+      )}
+      <p className="pnl-3d__creditos">
+        Modelos y texturas: <a href="https://polyhaven.com" target="_blank" rel="noopener noreferrer">Poly Haven</a> (CC0) · <a href="https://amazon-berkeley-objects.s3.amazonaws.com/index.html" target="_blank" rel="noopener noreferrer">Amazon Berkeley Objects</a> (CC BY 4.0)
+      </p>
       <div className="pnl-filtros pnl-3d__camaras" role="group" aria-label="Cámara">
         <button className="pnl-filtro" aria-pressed={camara === "perspectiva"} onClick={() => setCamara("perspectiva")}>
           Perspectiva
@@ -607,12 +631,13 @@ function aplicarMomento(m: Motor, p: Prefs) {
   m.niebla.color.setHex(k.niebla);
   m.escena.environmentIntensity = k.env;
 
-  // Lo que brilla: focos, velas, faroles, la pista LED.
+  // Lo que brilla: focos, velas, faroles, la pista LED; y los haces de las robóticas (sólo con poca luz).
   m.armado?.grupo.traverse((o) => {
     const mats = (o as THREE.Mesh).material;
     for (const mat of Array.isArray(mats) ? mats : mats ? [mats] : []) {
       const b = (mat as THREE.MeshStandardMaterial).userData?.brillo;
       if (typeof b === "number") (mat as THREE.MeshStandardMaterial).emissiveIntensity = b * k.luz;
+      if (mat.userData?.haz) mat.opacity = k.luz >= 1 ? 0.045 * k.luz : 0;
     }
   });
 
@@ -636,7 +661,8 @@ function aplicarMomento(m: Motor, p: Prefs) {
   }
   m.luces.forEach((l, i) => {
     const f = elegidos[i];
-    l.intensity = f ? (noche ? 16 : 7) * (0.6 + f.peso * 0.6) : 0;
+    // Las luces bajas (fogonero, faroles en el piso) alumbran menos: si no, queman el piso de al lado.
+    l.intensity = f ? (noche ? 16 : 7) * (0.6 + f.peso * 0.6) * Math.min(1, Math.max(0.25, f.y / 2.6)) : 0;
     if (f) l.position.set(f.x, f.y, f.z);
   });
 
@@ -645,13 +671,20 @@ function aplicarMomento(m: Motor, p: Prefs) {
   if (m.armado?.techo) m.armado.techo.visible = p.techo;
 }
 
-/** Saca todo del grupo y libera geometrías y materiales (las texturas de piso quedan guardadas). */
+/**
+ * Saca todo del grupo y libera lo propio de este armado. Lo compartido (los
+ * modelos y texturas reales, las texturas dibujadas) queda guardado.
+ */
 function vaciar(g: THREE.Group) {
   g.traverse((o) => {
     const m = o as THREE.Mesh;
-    m.geometry?.dispose();
+    if (m.geometry && !m.geometry.userData.compartido) m.geometry.dispose();
     const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : [];
-    for (const mat of mats) mat.dispose();
+    for (const mat of mats) {
+      if (mat.userData.compartido) continue;
+      for (const v of Object.values(mat)) if (v instanceof THREE.Texture && !v.userData.compartido) v.dispose();
+      mat.dispose();
+    }
   });
   g.clear();
 }

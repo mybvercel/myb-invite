@@ -34,6 +34,11 @@ const SINONIMOS: Partial<Record<Clase, string[]>> = {
   planta: ["plantas", "arbol", "olivo", "palmera", "cipres", "maceta", "macetas", "verde", "topiario"],
   luz: ["luces", "farol", "faroles", "candelabro", "antorcha", "velas", "iluminacion", "lampara"],
   arco: ["arco de flores", "altar", "ceremonia", "portico", "aro", "arco floral"],
+  living: ["sillones", "sillon", "sofa", "lounge", "puff", "rincon", "estar"],
+  mesaalta: ["mesa alta", "cocktail", "coctel", "periquera", "mesa de pie", "mesas altas"],
+  escalera: ["escaleras", "escalones", "gradas", "escalinata"],
+  cartel: ["bienvenida", "pizarron", "pizarra", "espejo", "letrero", "cartel"],
+  fogonero: ["fogon", "fuego", "fogata", "brasero", "hoguera"],
 };
 
 /** Palabras que no dicen nada: "mesa DE los novios" es "mesa novios". */
