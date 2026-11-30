@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Salida del estudio de render 3D (se genera, no se versiona).
+    "scripts/estudio3d/salida/**",
   ]),
 ]);
 
