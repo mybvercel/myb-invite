@@ -454,10 +454,11 @@ export type InvitacionRasgado = InvitacionBase & {
  *  - dijosi: teatro, telón y tele retro; se tira del cordón.
  *  - vinilo: granate, polaroids y un disco; se baja la púa.
  *  - xoxo: rojo, pincel y parches; se despega el corazón.
+ *  - pasaporte: azul rey y plata; se abre la tapa del pasaporte y adentro hay tarjeta de embarque.
  */
 export type FotoEscena = { src: string; alt: string; foco?: string };
 export type InvitacionEscena = InvitacionBase & {
-  estilo: "cupido" | "hilo" | "dijosi" | "vinilo" | "xoxo" | "arco" | "mono" | "sobre";
+  estilo: "cupido" | "hilo" | "dijosi" | "vinilo" | "xoxo" | "arco" | "mono" | "sobre" | "pasaporte";
   escena: {
     compartir: string;
     /** Título del evento en el calendario. */
@@ -473,6 +474,8 @@ export type InvitacionEscena = InvitacionBase & {
     bebidas?: string[];
     /** XOXO: las palabras imantadas. */
     palabras?: string[];
+    /** Pasaporte: por dónde se entra al lugar (va en el talón de la tarjeta). */
+    entrada?: string;
     /** Sobre (XV): las iniciales del sello. */
     monograma?: [string, string];
     lacre?: string;

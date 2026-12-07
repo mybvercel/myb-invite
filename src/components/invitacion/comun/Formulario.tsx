@@ -19,13 +19,15 @@ function Opcion({ activa, varias, onClick, children }: { activa: boolean; varias
  * La confirmación de las invitaciones por referencia. Preguntas numeradas, una
  * debajo de la otra, y sólo aparece lo que corresponde según la respuesta.
  */
-export default function Formulario({ datos, personal, listo, textoEnviar = "Confirmar asistencia", textoNota = "Unas palabras para los novios" }: {
+export default function Formulario({ datos, personal, listo, textoEnviar = "Confirmar asistencia", textoNota = "Unas palabras para los novios", vos = false }: {
   datos: InvitacionEscena;
   personal?: Personal;
   /** Lo que se ve al quedar guardada la respuesta. */
   listo: (asiste: boolean, personas: number) => React.ReactNode;
   textoEnviar?: string;
   textoNota?: string;
+  /** Voseo rioplatense en las preguntas (acompañás, escribí). */
+  vos?: boolean;
 }) {
   const r = usarRsvp({ slug: datos.slug, personal });
   const [nota, setNota] = useState("");
@@ -35,7 +37,7 @@ export default function Formulario({ datos, personal, listo, textoEnviar = "Conf
   // La bebida no tiene columna propia: viaja con el mensaje para que los novios la lean.
   const juntar = (n: string, b: string[]) => r.setMensaje([n.trim(), b.length ? `Bebida: ${b.join(", ")}.` : ""].filter(Boolean).join(" "));
 
-  if (r.cerrado && !personal) return <p className="cm-texto">Esta invitación es personal. Confirma desde el enlace que te enviaron.</p>;
+  if (r.cerrado && !personal) return <p className="cm-texto">Esta invitación es personal. {vos ? "Confirmá" : "Confirma"} desde el enlace que te enviaron.</p>;
 
   if (r.enviado) {
     return (
@@ -53,12 +55,12 @@ export default function Formulario({ datos, personal, listo, textoEnviar = "Conf
       ) : (
         <label className="cm-campo">
           <span>Nombre y apellido</span>
-          <input value={r.nombre} onChange={(e) => r.setNombre(e.target.value)} autoComplete="name" maxLength={40} placeholder="Escribe tu nombre" />
+          <input value={r.nombre} onChange={(e) => r.setNombre(e.target.value)} autoComplete="name" maxLength={40} placeholder={vos ? "Escribí tu nombre" : "Escribe tu nombre"} />
         </label>
       )}
 
       <fieldset className="cm-campo">
-        <legend>{plural ? "¿Nos acompañan?" : "¿Nos acompañas?"}</legend>
+        <legend>{plural ? "¿Nos acompañan?" : vos ? "¿Nos acompañás?" : "¿Nos acompañas?"}</legend>
         <Opcion activa={r.asiste === true} onClick={() => r.setAsiste(true)}>Sí, con mucho gusto</Opcion>
         <Opcion activa={r.asiste === false} onClick={() => r.setAsiste(false)}>Lamentablemente no</Opcion>
       </fieldset>
@@ -110,7 +112,7 @@ export default function Formulario({ datos, personal, listo, textoEnviar = "Conf
         <textarea rows={3} maxLength={300} value={nota} onChange={(e) => { setNota(e.target.value); juntar(e.target.value, bebidas); }} placeholder="Opcional" />
       </label>
 
-      {r.falta && (!r.nombre.trim() || r.asiste === null) && <p className="cm-aviso">Falta tu nombre o si nos acompañas</p>}
+      {r.falta && (!r.nombre.trim() || r.asiste === null) && <p className="cm-aviso">Falta tu nombre o si nos {vos ? "acompañás" : "acompañas"}</p>}
       {r.errorEnvio && <p role="alert" className="cm-aviso">{r.errorEnvio}</p>}
 
       <button type="button" className="cm-boton cm-boton--enviar" onClick={r.enviar} disabled={r.enviando}>
