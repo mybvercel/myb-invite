@@ -24,11 +24,11 @@
   --salida: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Mármol negro: nubes grises y vetas finas color oro viejo. */
-  --dc-marmol: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='1400' viewBox='0 0 800 1400' preserveAspectRatio='xMidYMid slice'%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0035 0.006' numOctaves='4' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .78 0 0 0 0 .76 0 0 0 0 .72 .22 0 0 0 -.07'/%3E%3C/filter%3E%3Cfilter id='v' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0016 0.0042' numOctaves='6' seed='21'/%3E%3CfeColorMatrix values='0 0 0 0 .9 0 0 0 0 .87 0 0 0 0 .8 1 0 0 0 0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='table' tableValues='0 0 0 0 0 0 0 0 0 0 0 0 0 0 .1 .8 .1 0 0 0 0 0 0 0 0 0 0 0 0 0 0'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id='o' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0022 0.005' numOctaves='6' seed='8'/%3E%3CfeColorMatrix values='0 0 0 0 .85 0 0 0 0 .68 0 0 0 0 .38 1 0 0 0 0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='table' tableValues='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .12 .9 .12 0 0 0 0 0 0 0 0 0 0 0'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='800' height='1400' fill='%230d0c0b'/%3E%3Crect width='800' height='1400' filter='url(%23c)'/%3E%3Cg transform='rotate(-38 400 700)'%3E%3Crect x='-500' y='-300' width='1800' height='2000' filter='url(%23v)' opacity='.32'/%3E%3Crect x='-500' y='-300' width='1800' height='2000' filter='url(%23o)' opacity='.38'/%3E%3C/g%3E%3Crect width='800' height='1400' filter='url(%23g)'/%3E%3C/svg%3E");
+  --dc-marmol: url("/invitaciones/decada/tex-marmol.webp") 0 0 / 800px 1400px;
   /* Cartulina negra mate de la funda: grano fino. */
-  --dc-cartulina: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .88 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --dc-cartulina: url("/invitaciones/decada/tex-cartulina.webp");
   /* Papel marfil de la funda interna: fibras suaves. */
-  --dc-papel: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9 .05' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .2 0 0 0 .07 0'/%3E%3C/filter%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .25 0 0 0 0 .2 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --dc-papel: url("/invitaciones/decada/tex-papel.webp");
 
   background: var(--dc-cartulina), var(--dc-negro);
   font-family: var(--dc-texto);
@@ -37,19 +37,25 @@
   text-align: left;
 }
 
-body:has(.dc.inv-columna){ --dc-marmol-fuera: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='1400' viewBox='0 0 800 1400' preserveAspectRatio='xMidYMid slice'%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0035 0.006' numOctaves='4' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 .78 0 0 0 0 .76 0 0 0 0 .72 .22 0 0 0 -.07'/%3E%3C/filter%3E%3Cfilter id='v' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0016 0.0042' numOctaves='6' seed='21'/%3E%3CfeColorMatrix values='0 0 0 0 .9 0 0 0 0 .87 0 0 0 0 .8 1 0 0 0 0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='table' tableValues='0 0 0 0 0 0 0 0 0 0 0 0 0 0 .1 .8 .1 0 0 0 0 0 0 0 0 0 0 0 0 0 0'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id='o' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.0022 0.005' numOctaves='6' seed='8'/%3E%3CfeColorMatrix values='0 0 0 0 .85 0 0 0 0 .68 0 0 0 0 .38 1 0 0 0 0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='table' tableValues='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .12 .9 .12 0 0 0 0 0 0 0 0 0 0 0'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='800' height='1400' fill='%230d0c0b'/%3E%3Crect width='800' height='1400' filter='url(%23c)'/%3E%3Cg transform='rotate(-38 400 700)'%3E%3Crect x='-500' y='-300' width='1800' height='2000' filter='url(%23v)' opacity='.32'/%3E%3Crect x='-500' y='-300' width='1800' height='2000' filter='url(%23o)' opacity='.38'/%3E%3C/g%3E%3Crect width='800' height='1400' filter='url(%23g)'/%3E%3C/svg%3E"); }
+body:has(.dc.inv-columna){ --dc-marmol-fuera: url("/invitaciones/decada/tex-marmol-fuera.webp"); }
 /* Afuera de la columna (computadora): mármol negro, no el rosado general. */
-.inv:has(.dc.inv-columna), body:has(.dc.inv-columna){ background: linear-gradient(rgb(8 7 6 / 0.72), rgb(8 7 6 / 0.72)), var(--dc-marmol-fuera) center / cover fixed, #0b0a09; }
+.inv:has(.dc.inv-columna), body:has(.dc.inv-columna){ background: linear-gradient(rgb(8 7 6 / 0.72), rgb(8 7 6 / 0.72)), var(--dc-marmol-fuera) center / cover, #0b0a09; }
 :where(.cm.dc) :where(h1, h2, h3, p, dl, dd, ol){ margin: 0; }
 .cm.dc ol{ list-style: none; padding: 0; }
 
-/* Foil: oro dentro de la letra, sin brillo que barre. */
+/* Foil: oro champagne dentro de la letra que corre lento, como un río.
+   El dibujo se repite cada 200% para que la vuelta no se note. */
 .dc .dc-foil{
-  background: linear-gradient(100deg, #8c6c2e 0%, #e8d29a 24%, #b38c46 42%, #f1e0b0 56%, #9d7a36 78%, #d8ba74 100%);
-  background-size: 100% 100%;
+  background: linear-gradient(100deg, #9a8558 0%, #d9c896 10%, #fbf3dc 15%, #d9c896 20%, #a8915f 32%, #e6d8b0 44%, #b59d6b 50%,
+    #9a8558 50%, #d9c896 60%, #fbf3dc 65%, #d9c896 70%, #a8915f 82%, #e6d8b0 94%, #9a8558 100%);
+  background-size: 200% 100%; background-repeat: repeat-x;
   -webkit-background-clip: text; background-clip: text;
   color: transparent;
+  animation: dc-rio 16s linear infinite;
 }
+@keyframes dc-rio{ from{ background-position: 0% 0; } to{ background-position: 200% 0; } }
+/* En el celular el brillo no compite con la apertura: quieto mientras sale el disco y hasta que se ve la portada. */
+.dc .dc-tapa[data-estado="abriendo"] .dc-foil, .dc:not([data-abierta="true"]) .dc-hero .dc-foil{ animation-play-state: paused; }
 
 /* ── El disco ── */
 .dc .dc-disco{ position: relative; display: block; aspect-ratio: 1; border-radius: 50%; }
@@ -77,7 +83,7 @@ body:has(.dc.inv-columna){ --dc-marmol-fuera: url("data:image/svg+xml,%3Csvg xml
   position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
   background: conic-gradient(from 210deg, transparent 0deg, rgb(255 246 220 / 0.55) 16deg, transparent 38deg, transparent 180deg, rgb(255 246 220 / 0.4) 196deg, transparent 218deg);
   -webkit-mask: radial-gradient(circle, transparent 0 32%, #000 33%); mask: radial-gradient(circle, transparent 0 32%, #000 33%);
-  mix-blend-mode: soft-light;
+  opacity: 0.45;
 }
 @keyframes dc-gira{ to{ rotate: 1turn; } }
 
@@ -90,19 +96,18 @@ body:has(.dc.inv-columna){ --dc-marmol-fuera: url("data:image/svg+xml,%3Csvg xml
 .dc .dc-tapa[data-estado="abriendo"] .dc-lp__disco{ translate: 140% 0; rotate: 300deg; transition: translate 1.5s cubic-bezier(0.6, 0, 0.3, 1), rotate 1.5s cubic-bezier(0.6, 0, 0.3, 1); }
 .dc .dc-tapa[data-estado="abriendo"] .dc-funda{ translate: -40% 0; opacity: 0; transition: translate 1.3s cubic-bezier(0.6, 0, 0.3, 1) 0.25s, opacity 0.9s ease 0.6s; }
 .dc .dc-funda{
-  position: absolute; inset: 0; z-index: 1; overflow: hidden;
-  display: flex; flex-direction: column; padding: 7cqw 7cqw 6cqw;
-  background: var(--dc-cartulina), linear-gradient(160deg, #1d1a16, #0f0e0c 60%);
-  box-shadow: 0 2rem 3rem rgb(0 0 0 / 0.6), inset 0 0 0 1px rgb(255 255 255 / 0.04), inset -2px 0 0 rgb(0 0 0 / 0.5);
-  border-radius: 1px;
+  position: absolute; inset: 0; z-index: 1; overflow: hidden; background: #0a0908;
+  box-shadow: 0 2rem 3rem rgb(0 0 0 / 0.6), inset -2px 0 0 rgb(0 0 0 / 0.5);
+  color: #fffaf0; text-shadow: 0 1px 2px rgb(45 20 0 / 0.75), 0 0 12px rgb(45 20 0 / 0.5);
 }
-/* La marca del disco que se gasta en la cartulina (ring wear). */
-.dc .dc-funda__uso{ position: absolute; inset: 7%; border-radius: 50%; background: radial-gradient(circle, transparent 0 46%, rgb(255 245 225 / 0.045) 47.5%, transparent 50%, transparent 96%, rgb(255 245 225 / 0.07) 98.5%, transparent 100%); }
-.dc .dc-funda > p{ position: relative; }
-.dc .dc-funda__arriba, .dc .dc-funda__pie{ display: flex; justify-content: space-between; font: 600 max(13px, 4.6cqw) / 1 var(--dc-cond); letter-spacing: 0.12em; text-transform: uppercase; color: var(--dc-suave); }
-.dc .dc-funda__numero{ font: 700 56cqw / 0.8 var(--dc-cond); letter-spacing: -0.05em; margin: auto 0 0 -1.5cqw; }
-.dc .dc-funda__titulo{ display: flex; flex-direction: column; font: 700 11.5cqw / 0.9 var(--dc-cond); text-transform: uppercase; letter-spacing: -0.005em; margin: 2cqw 0 auto; padding-bottom: 4cqw; }
-.dc .dc-funda__titulo span{ width: fit-content; }
+/* El diseño de la funda es el corazón dorado en su plástico negro; el texto va sobre la etiqueta. */
+.dc .dc-funda__fondo{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.dc .dc-funda__rotulo{ position: absolute; left: 0; right: 0; top: 41%; translate: 0 -50%; text-align: center; }
+.dc .dc-funda__arriba{ font: 600 max(13px, 4.3cqw) / 1 var(--dc-cond); letter-spacing: 0.16em; text-transform: uppercase; }
+.dc .dc-funda__titulo{ display: flex; flex-direction: column; align-items: center; margin-top: 1.6cqw; font: 700 13.5cqw / 0.9 var(--dc-cond); text-transform: uppercase; letter-spacing: 0.01em; }
+/* Va donde el corazón todavía es ancho (65 % del ancho a esta altura) y deja margen a los dos lados. */
+.dc .dc-funda__pie{ position: absolute; left: 20%; right: 20%; top: 61.5%; display: flex; flex-direction: column; align-items: center; gap: 1.8cqw; text-align: center; font: 700 max(14px, 6.2cqw) / 1 var(--dc-cond); letter-spacing: 0.07em; text-transform: uppercase; }
+.dc .dc-funda__pie span + span{ font-size: max(13px, 5cqw); font-weight: 600; letter-spacing: 0.14em; }
 .dc .dc-tapa__pie{ display: flex; flex-direction: column; align-items: center; gap: 0.4rem; text-align: center; padding-inline: 1.5rem; }
 .dc .dc-tapa__para{ font: 400 2.6rem / 1 var(--dc-firma); color: var(--dc-oro-claro); }
 .dc .dc-tapa .cm-tapa__indica{ font: 500 1.0625rem var(--dc-cond); letter-spacing: 0.08em; text-transform: uppercase; color: var(--dc-suave); }
@@ -166,9 +171,8 @@ body:has(.dc.inv-columna){ --dc-marmol-fuera: url("data:image/svg+xml,%3Csvg xml
 .dc .dc-notas[data-visible="true"]{ opacity: 1; translate: none; }
 .dc .dc-firma{ margin-top: 0.6rem; font: 400 3.2rem / 1 var(--dc-firma); color: var(--dc-tinta); }
 .dc .dc-temas{ margin-top: 2.6rem; }
-.dc .dc-temas__titulo{ display: flex; align-items: baseline; gap: 0.8rem; padding-bottom: 0.7rem; border-bottom: 2px solid var(--dc-tinta); font: 700 1.9rem / 1 var(--dc-cond); text-transform: uppercase; }
-.dc .dc-temas__titulo span{ font-size: 1rem; font-weight: 600; letter-spacing: 0.1em; color: var(--dc-tinta-suave); }
-.dc .dc-tema{ display: grid; grid-template-columns: 2.2rem 1fr auto; gap: 0.7rem; align-items: baseline; padding: 0.85rem 0; border-bottom: 1px solid rgb(29 25 19 / 0.16); opacity: 0; translate: -10px 0; transition: opacity 0.7s var(--salida) calc(var(--i) * 0.08s), translate 0.7s var(--salida) calc(var(--i) * 0.08s); }
+.dc .dc-temas__titulo{ text-align: center; padding-bottom: 0.8rem; border-bottom: 3px solid transparent; border-image: linear-gradient(90deg, #8c6c2e, #e2c677 50%, #8c6c2e) 1; font: 700 2.1rem / 1 var(--dc-cond); text-transform: uppercase; letter-spacing: 0.04em; }
+.dc .dc-tema{ display: grid; grid-template-columns: 2.2rem 1fr auto; gap: 0.7rem; align-items: baseline; padding: 0.85rem 0; border-bottom: 1px solid rgb(176 138 62 / 0.6); opacity: 0; translate: -10px 0; transition: opacity 0.7s var(--salida) calc(var(--i) * 0.08s), translate 0.7s var(--salida) calc(var(--i) * 0.08s); }
 .dc .dc-tema[data-visible="true"]{ opacity: 1; translate: none; }
 .dc .dc-tema__n{ font: 600 0.9375rem var(--dc-cond); color: var(--dc-tinta-suave); letter-spacing: 0.04em; }
 .dc .dc-tema__titulo{ font: 600 1.375rem / 1.15 var(--dc-cond); }
@@ -245,7 +249,7 @@ body:has(.dc.inv-columna){ --dc-marmol-fuera: url("data:image/svg+xml,%3Csvg xml
 /* Tres capas de oro desenfocadas que derivan lento, como seda o metal fundido. */
 .dc .dc-oro{ position: absolute; inset: 0; z-index: -1; overflow: hidden; }
 .dc .dc-oro::after{ content: ""; position: absolute; inset: 0; background: var(--dc-cartulina); opacity: 0.6; }
-.dc .dc-oro i{ position: absolute; width: 140%; aspect-ratio: 1; border-radius: 50%; filter: blur(42px); will-change: transform; }
+.dc .dc-oro i{ position: absolute; width: 140%; aspect-ratio: 1; border-radius: 50%; will-change: transform; }
 .dc .dc-oro i:nth-child(1){ left: -60%; top: -15%; background: radial-gradient(circle, #ffe7a6 0, #e2b14f 35%, transparent 68%); animation: dc-oro-a 16s ease-in-out infinite alternate; }
 .dc .dc-oro i:nth-child(2){ right: -70%; top: 25%; background: radial-gradient(circle, #f6cd72 0, #b97c1e 40%, transparent 70%); animation: dc-oro-b 21s ease-in-out infinite alternate; }
 .dc .dc-oro i:nth-child(3){ left: -50%; bottom: -34%; width: 90%; background: radial-gradient(circle, #5a3708 0, #5a3708 20%, transparent 56%); animation: dc-oro-c 18s ease-in-out infinite alternate; }
@@ -257,16 +261,18 @@ body:has(.dc.inv-columna){ --dc-marmol-fuera: url("data:image/svg+xml,%3Csvg xml
 .dc .dc-sirve{ --sy: 0; --mx: 0; position: relative; width: calc(100% + 2 * var(--pad)); margin: 0 calc(-1 * var(--pad)) 0; container-type: inline-size; aspect-ratio: 1000 / 1395; overflow: clip; }
 .dc .dc-sirve__capa{ position: absolute; inset: 0; will-change: translate; }
 .dc .dc-sirve__capa img, .dc .dc-sirve__capa svg{ pointer-events: none; position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
-.dc .dc-sirve__copa{ translate: calc(var(--mx) * -4px) calc(var(--sy) * -12px); filter: drop-shadow(0 1.2rem 1.6rem rgb(60 30 0 / 0.35)); }
-.dc .dc-sirve__botella{ translate: calc(var(--mx) * -12px) calc(var(--sy) * -32px); animation: dc-vierte 7s ease-in-out infinite alternate; filter: drop-shadow(0 1rem 1.4rem rgb(40 20 0 / 0.4)); }
+.dc .dc-sirve__copa{ translate: calc(var(--mx) * -4px) calc(var(--sy) * -12px); }
+.dc .dc-sirve__botella{ translate: calc(var(--mx) * -12px) calc(var(--sy) * -32px); animation: dc-vierte 7s ease-in-out infinite alternate; }
 @keyframes dc-vierte{ from{ rotate: -0.5deg; } to{ rotate: 0.6deg; } }
-.dc .dc-sirve__brillo{ animation: dc-corre 0.9s linear infinite; mix-blend-mode: soft-light; }
+.dc .dc-sirve__brillo{ animation: dc-corre 0.9s linear infinite; opacity: 0.5; }
 @keyframes dc-corre{ to{ stroke-dashoffset: -92; } }
 .dc .dc-sirve__ondas ellipse{ transform-box: fill-box; transform-origin: center; animation: dc-onda 2.7s ease-out infinite; opacity: 0; }
 @keyframes dc-onda{ 0%{ scale: 0.12; opacity: 0.85; } 100%{ scale: 1; opacity: 0; } }
-.dc .dc-sirve__burbujas circle{ animation: dc-burbuja 5.4s linear infinite; }
-@keyframes dc-burbuja{ 0%{ translate: 0 0; opacity: 0; } 15%{ opacity: 0.9; } 85%{ opacity: 0.6; } 100%{ translate: 3px -110px; opacity: 0; } }
-@media (prefers-reduced-motion: reduce){ .dc :is(.dc-sirve__botella, .dc-sirve__brillo, .dc-sirve__ondas ellipse, .dc-sirve__burbujas circle, .dc-oro i){ animation: none; } }
+.dc .dc-sirve__burbujas .b{ animation: dc-burbuja 5.4s cubic-bezier(0.4, 0.1, 0.8, 0.6) infinite; opacity: 0; }
+.dc .dc-sirve__burbujas .v{ animation: dc-vaiven 1.7s ease-in-out infinite alternate; }
+@keyframes dc-vaiven{ from{ translate: -2px 0; } to{ translate: 2.5px 0; } }
+@keyframes dc-burbuja{ 0%{ translate: 0 0; opacity: 0; } 8%{ opacity: 1; } 82%{ opacity: 0.9; } 100%{ translate: 0 -98px; opacity: 0; } }
+@media (prefers-reduced-motion: reduce){ .dc :is(.dc-sirve__botella, .dc-sirve__brillo, .dc-sirve__ondas ellipse, .dc-sirve__burbujas .b, .dc-sirve__burbujas .v, .dc-oro i){ animation: none; } }
 
 /* Datos dentro de la ilustración: tinta oscura sobre el oro, en el hueco al lado de la copa. */
 .dc .dc-datos-vino{ position: absolute; left: 36%; right: 5%; top: 58%; bottom: 6%; display: flex; align-items: center; text-align: left; color: #1a1409; opacity: 0; translate: 0 14px; transition: opacity 1s var(--salida) 0.2s, translate 1s var(--salida) 0.2s; }
@@ -281,3 +287,23 @@ body:has(.dc.inv-columna){ --dc-marmol-fuera: url("data:image/svg+xml,%3Csvg xml
 .dc .dc-acciones--oro .dc-boton--lleno{ background: #14110c; border-color: #14110c; color: var(--dc-oro-claro); }
 .dc .dc-acciones__traer{ margin-top: 0.3rem; font-size: 1rem; line-height: 1.35; color: #2a1c06; text-wrap: balance; }
 @media (prefers-reduced-motion: reduce){ .dc .dc-datos-vino{ opacity: 1; translate: none; transition: none; } }
+
+/* Celular primero: la funda y el disco ya están en su propia capa antes del toque, así la animación no espera a nadie. */
+.dc .dc-lp__disco, .dc .dc-funda, .dc .dc-tapa{ will-change: translate, rotate, opacity; }
+/* La funda frena los toques hasta irse: si no, el mismo toque cae en el disco de abajo y prende o pausa la música. */
+.dc .dc-tapa[data-estado="abriendo"]{ pointer-events: auto; }
+
+/* ── Despedida: vinilo corazón dorado (imagen fija, sin filtros: liviano en el celular) ── */
+.dc .dc-corazon{ position: relative; width: calc(100% + 2.4rem); max-width: 34rem; margin: 2.4rem -1.2rem 0; aspect-ratio: 1; container-type: inline-size; color: #22160a; opacity: 0; scale: 0.94; transition: opacity 1.1s var(--salida), scale 1.4s var(--salida); }
+.dc .dc-corazon[data-visible="true"]{ opacity: 1; scale: 1; }
+.dc .dc-corazon img{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* La etiqueta central va del 22% al 66% del alto y el agujero está al 43,8%: la frase arriba, la firma abajo. */
+.dc .dc-corazon__frase{ position: absolute; left: 30%; right: 30%; bottom: 59.5%; text-align: center; font: 700 max(18px, 5.6cqw) / 1 var(--dc-cond); text-transform: uppercase; letter-spacing: 0.02em; text-wrap: balance; text-shadow: 0 1px 0 rgb(255 225 160 / 0.35); }
+.dc .dc-corazon__firma{ position: absolute; left: 27%; right: 27%; top: 47.5%; text-align: center; }
+.dc .dc-corazon__firma p:first-child{ font: 500 max(13px, 3.6cqw) var(--dc-texto); color: #3a260c; }
+.dc .dc-corazon__nombre{ margin-top: 0.05em; font: 400 max(40px, 12.5cqw) / 0.9 var(--dc-firma); color: #1d1208; }
+@media (prefers-reduced-motion: reduce){ .dc .dc-corazon{ opacity: 1; scale: none; transition: none; } }
+
+/* Letras con interlineado apretado: aire arriba y abajo para que el oro no se corte, sin mover el diseño. */
+.dc :is(.dc-hero__titulo, .dc-funda__titulo) .dc-foil{ padding-block: 0.1em; margin-block: -0.1em; }
+@media (prefers-reduced-motion: reduce){ .dc .dc-foil{ animation: none; } }

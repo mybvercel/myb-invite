@@ -113,11 +113,13 @@ function Funda({ numero, nombre, fecha, saludo, alAbrir }: { numero: string; nom
       <div ref={caja} className="dc-lp" data-arrastra={arrastra}>
         <Disco numero={numero} nombre={nombre} className="dc-lp__disco" gira={estado === "abriendo"} />
         <div className="dc-funda">
-          <span className="dc-funda__uso" />
-          <p className="dc-funda__arriba"><span>{nombre}</span><span>{fecha}</span></p>
-          <p className="dc-foil dc-funda__numero">{numero}</p>
-          <p className="dc-funda__titulo"><span className="dc-foil">The Golden</span><span className="dc-foil">Decade</span></p>
-          <p className="dc-funda__pie"><span>Side A</span><span>Stereo</span></p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="dc-funda__fondo" src="/invitaciones/decada/corazon.webp" alt="" width={900} height={900} decoding="async" fetchPriority="high" />
+          <div className="dc-funda__rotulo">
+            <p className="dc-funda__arriba">Welcome to my</p>
+            <p className="dc-funda__titulo"><span>Golden</span><span>Decade</span></p>
+          </div>
+          <p className="dc-funda__pie"><span>{nombre}&rsquo;s {numero}</span><span>{fecha}</span></p>
         </div>
       </div>
       <div className="dc-tapa__pie">
@@ -168,16 +170,6 @@ function Confirmar({ datos, personal, duerme, setDuerme }: { datos: Datos; perso
       </fieldset>
       <div className="cm-pliegue dc-pliegue" data-abierto={r.asiste === true} inert={r.asiste !== true}>
         <div>
-          {r.cupo > 1 && (
-            <div className="dc-campo">
-              <span>How many of you?</span>
-              <div className="dc-cantidad">
-                <button type="button" aria-label="One less" disabled={r.acompanantes <= 1} onClick={() => r.setAcompanantes(Math.max(1, r.acompanantes - 1))}>–</button>
-                <b aria-live="polite">{r.acompanantes}</b>
-                <button type="button" aria-label="One more" disabled={r.acompanantes >= r.cupo} onClick={() => r.setAcompanantes(Math.min(r.cupo, r.acompanantes + 1))}>+</button>
-              </div>
-            </div>
-          )}
           <fieldset className="dc-campo">
             <legend>Staying overnight?</legend>
             <Opcion activa={duerme === true} onClick={() => setDuerme(true)}>Yes, save me a bed · $80</Opcion>
@@ -248,7 +240,8 @@ export default function InvitacionDecada({ invitacion, personal }: { invitacion:
   return (
     <Abierta.Provider value={abierta}>
       <main className="inv-columna cm dc" data-abierta={abierta} lang="en">
-        <Funda numero={numero} nombre={nombre} fecha={fechaFunda} saludo={personal?.saludo} alAbrir={() => { setAbierta(true); m.tocar(); }} />
+        {/* En el celular la animación de la funda va primero: la música y el resto arrancan cuando termina. */}
+        <Funda numero={numero} nombre={nombre} fecha={fechaFunda} saludo={personal?.saludo} alAbrir={() => setTimeout(() => { setAbierta(true); m.tocar(); }, 2150)} />
         {!e.youtube && invitacion.musica && <audio ref={audio.audio} src={invitacion.musica} loop preload="auto" onPlay={() => audio.setSuena(true)} onPause={() => audio.setSuena(false)} />}
 
         {/* ── 1. Apertura ── */}
@@ -315,7 +308,7 @@ export default function InvitacionDecada({ invitacion, personal }: { invitacion:
             <p className="dc-firma">{nombre}</p>
           </Llega>
           <div className="dc-temas">
-            <h3 className="dc-temas__titulo"><span>Side A</span>The night</h3>
+            <h3 className="dc-temas__titulo">The night</h3>
             <ol>
               {invitacion.cronograma?.map((h, i) => (
                 <li key={h.titulo}><Llega className="dc-tema" estilo={{ "--i": i } as React.CSSProperties}>
@@ -352,12 +345,15 @@ export default function InvitacionDecada({ invitacion, personal }: { invitacion:
           <h2 className="dc-titulo">Will you be there?</h2>
           <p className="dc-texto">Please RSVP as soon as possible.</p>
           <Confirmar datos={invitacion} personal={personal} duerme={duerme} setDuerme={setDuerme} />
-          <div className="dc-despedida">
-            <p className="dc-despedida__frase">{e.gracias}!</p>
-            <p className="dc-texto">With love, always,</p>
-            <p className="dc-firma dc-firma--grande">{nombre}</p>
-            <Disco numero={numero} nombre={nombre} className="dc-despedida__disco" gira={m.suena} />
-          </div>
+          {/* Despedida: el vinilo corazón dorado en su funda de plástico, con la firma sobre la etiqueta. */}
+          <Llega className="dc-corazon">
+            <img src="/invitaciones/decada/corazon.webp" alt="" width={900} height={900} loading="lazy" decoding="async" />
+            <p className="dc-corazon__frase">{e.gracias}!</p>
+            <div className="dc-corazon__firma">
+              <p>With love, always,</p>
+              <p className="dc-corazon__nombre">{nombre}</p>
+            </div>
+          </Llega>
         </section>
 
         {hayMusica && (
