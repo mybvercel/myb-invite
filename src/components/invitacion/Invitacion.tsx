@@ -5,6 +5,7 @@ import InvitacionHilo from "./hilo/InvitacionHilo";
 import InvitacionDijoSi from "./dijosi/InvitacionDijoSi";
 import InvitacionVinilo from "./vinilo/InvitacionVinilo";
 import InvitacionPasaporte from "./pasaporte/InvitacionPasaporte";
+import InvitacionDecada from "./decada/InvitacionDecada";
 import InvitacionXoxo from "./xoxo/InvitacionXoxo";
 import InvitacionArco from "./quince/InvitacionArco";
 import InvitacionMono from "./quince/InvitacionMono";
@@ -53,6 +54,8 @@ export default function Invitacion({ invitacion, personal }: { invitacion: Datos
         return <InvitacionVinilo invitacion={invitacion} personal={personal} />;
       case "pasaporte":
         return <InvitacionPasaporte invitacion={invitacion} personal={personal} />;
+      case "decada":
+        return <InvitacionDecada invitacion={invitacion} personal={personal} />;
       case "xoxo":
         return <InvitacionXoxo invitacion={invitacion} personal={personal} />;
       case "arco":

@@ -23,6 +23,7 @@ import "./dijosi.css";
 import "./vinilo.css";
 import "./xoxo.css";
 import "./pasaporte.css";
+import "./decada.css";
 import "./quince.css";
 import CorteServicio from "@/components/invitacion/CorteServicio";
 
