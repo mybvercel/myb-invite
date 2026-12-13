@@ -483,9 +483,8 @@ export type InvitacionEscena = InvitacionBase & {
     deseos?: { titulo: string; texto: string }[];
     /** XV: padres y padrinos. */
     padres?: { titulo: string; nombres: string[] }[];
-    /** Década (cumpleaños): aportes en vez de regalos. */
-    aportes?: { titulo: string; monto: string; detalle: string; duerme?: boolean }[];
-    /** Década: qué traer y cómo se pagan los aportes. */
+    /** Década (cumpleaños): hasta cuándo dura, qué traer y enlace para aportar a los gastos. */
+    hasta?: string;
     traer?: string;
     pago?: string;
     /** Década: id del video de YouTube que suena de fondo (embebido, no se aloja). */

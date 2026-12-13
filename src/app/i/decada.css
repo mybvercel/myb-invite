@@ -21,6 +21,7 @@
   --dc-cond: var(--font-barlow), "Arial Narrow", sans-serif;
   --dc-texto: var(--font-barlow-texto), system-ui, sans-serif;
   --dc-firma: var(--font-italianno), cursive;
+  --dc-nombre: var(--font-bebas), var(--font-barlow), sans-serif;
   --salida: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Mármol negro: nubes grises y vetas finas color oro viejo. */
@@ -122,7 +123,7 @@ body:has(.dc.inv-columna){ --dc-marmol-fuera: url("/invitaciones/decada/tex-marm
 .dc .dc-hero__bienvenida{ font: 600 1.125rem / 1.2 var(--dc-cond); letter-spacing: 0.08em; text-transform: uppercase; color: var(--dc-oro-claro); }
 .dc .dc-hero__titulo{ display: flex; flex-direction: column; margin-top: 0.3rem; font: 700 clamp(3.7rem, 19.5vw, 5.4rem) / 0.86 var(--dc-cond); text-transform: uppercase; letter-spacing: -0.01em; }
 .dc .dc-hero__titulo span{ width: fit-content; }
-.dc .dc-hero__firma{ display: flex; align-items: baseline; gap: 0.7rem; margin-top: 0.4rem; font: 400 clamp(3rem, 14vw, 3.8rem) / 1 var(--dc-firma); color: var(--dc-marfil); }
+.dc .dc-hero__firma{ display: flex; align-items: baseline; gap: 0.7rem; margin-top: 0.4rem; font: 400 clamp(2.8rem, 13vw, 3.4rem) / 1 var(--dc-nombre); letter-spacing: 0.04em; color: var(--dc-oro-claro); }
 .dc .dc-hero__firma span{ font: 600 1.0625rem var(--dc-cond); letter-spacing: 0.08em; text-transform: uppercase; color: var(--dc-suave); }
 
 .dc .dc-plato{ position: relative; width: calc(100% + 1.4rem); aspect-ratio: 1 / 0.95; margin: 1.2rem 0 0.4rem; }
@@ -172,9 +173,8 @@ body:has(.dc.inv-columna){ --dc-marmol-fuera: url("/invitaciones/decada/tex-marm
 .dc .dc-firma{ margin-top: 0.6rem; font: 400 3.2rem / 1 var(--dc-firma); color: var(--dc-tinta); }
 .dc .dc-temas{ margin-top: 2.6rem; }
 .dc .dc-temas__titulo{ text-align: center; padding-bottom: 0.8rem; border-bottom: 3px solid transparent; border-image: linear-gradient(90deg, #8c6c2e, #e2c677 50%, #8c6c2e) 1; font: 700 2.1rem / 1 var(--dc-cond); text-transform: uppercase; letter-spacing: 0.04em; }
-.dc .dc-tema{ display: grid; grid-template-columns: 2.2rem 1fr auto; gap: 0.7rem; align-items: baseline; padding: 0.85rem 0; border-bottom: 1px solid rgb(176 138 62 / 0.6); opacity: 0; translate: -10px 0; transition: opacity 0.7s var(--salida) calc(var(--i) * 0.08s), translate 0.7s var(--salida) calc(var(--i) * 0.08s); }
+.dc .dc-tema{ display: grid; grid-template-columns: 1fr auto; gap: 0.7rem; align-items: baseline; padding: 0.85rem 0; border-bottom: 1px solid rgb(176 138 62 / 0.6); opacity: 0; translate: -10px 0; transition: opacity 0.7s var(--salida) calc(var(--i) * 0.08s), translate 0.7s var(--salida) calc(var(--i) * 0.08s); }
 .dc .dc-tema[data-visible="true"]{ opacity: 1; translate: none; }
-.dc .dc-tema__n{ font: 600 0.9375rem var(--dc-cond); color: var(--dc-tinta-suave); letter-spacing: 0.04em; }
 .dc .dc-tema__titulo{ font: 600 1.375rem / 1.15 var(--dc-cond); }
 .dc .dc-tema__titulo small{ display: block; margin-top: 0.15rem; font: 400 1rem var(--dc-texto); color: var(--dc-tinta-suave); }
 .dc .dc-tema__hora{ font: 600 1.125rem var(--dc-cond); color: var(--dc-tinta); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
@@ -197,6 +197,8 @@ body:has(.dc.inv-columna){ --dc-marmol-fuera: url("/invitaciones/decada/tex-marm
 /* ── 5. Confirmación ── */
 .dc .dc-cierre{ border-top: 1px solid rgb(201 164 90 / 0.25); }
 .dc .dc-form{ display: flex; flex-direction: column; gap: 1.6rem; margin-top: 2rem; }
+.dc .dc-form__regalo{ font: 400 1rem / 1.5 var(--dc-texto); color: var(--dc-suave); }
+.dc .dc-form__regalo a{ color: var(--dc-oro-claro); }
 .dc .dc-form__quien{ font: 600 1.8rem / 1.1 var(--dc-cond); }
 .dc .dc-form__quien small{ display: block; font: 400 1rem var(--dc-texto); color: var(--dc-suave); margin-top: 0.2rem; }
 .dc .dc-campo{ border: 0; margin: 0; padding: 0; min-width: 0; display: block; }
@@ -215,7 +217,13 @@ body:has(.dc.inv-columna){ --dc-marmol-fuera: url("/invitaciones/decada/tex-marm
 .dc .dc-cantidad button:disabled{ opacity: 0.35; }
 .dc .dc-aviso{ color: var(--dc-oro-claro); font-weight: 600; }
 .dc .dc-listo{ padding: 1.4rem 0 0.6rem; display: flex; flex-direction: column; gap: 0.6rem; animation: dc-aparece 0.9s var(--salida) both; }
-.dc .dc-listo__titulo{ font: 700 2.2rem / 1 var(--dc-cond); text-transform: uppercase; color: var(--dc-oro-claro); }
+.dc .dc-listo__titulo{ font: 700 2.4rem / 1.05 var(--dc-cond); text-transform: uppercase; text-wrap: balance; color: transparent; background: linear-gradient(105deg, var(--dc-oro-claro) 40%, #fffaf0 50%, var(--dc-oro-claro) 60%) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; animation: dc-lustre 1.7s 0.35s ease-in-out both, dc-brota 0.9s var(--salida) both; }
+@keyframes dc-lustre{ from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes dc-brota{ from { opacity: 0; scale: 0.86; } to { opacity: 1; scale: 1; } }
+/* La confirmación y lo que la presenta, centrado. */
+.dc .dc-cierre > .dc-texto, .dc .dc-listo{ text-align: center; margin-inline: auto; }
+.dc .dc-listo{ align-items: center; }
+@media (prefers-reduced-motion: reduce){ .dc .dc-listo__titulo{ animation: none; } }
 @keyframes dc-aparece{ from{ opacity: 0; translate: 0 12px; } }
 
 .dc .dc-despedida{ position: relative; margin-top: 4rem; padding-top: 2.4rem; border-top: 1px solid rgb(201 164 90 / 0.25); min-height: 15rem; }
@@ -258,24 +266,14 @@ body:has(.dc.inv-columna){ --dc-marmol-fuera: url("/invitaciones/decada/tex-marm
 @keyframes dc-oro-c{ to{ transform: translate(8%, -8%) scale(1.1); } }
 
 /* Botella y copa en 2.5D: dos capas que se mueven distinto. El render es de 1000 × 1395. */
-.dc .dc-sirve{ --sy: 0; --mx: 0; position: relative; width: calc(100% + 2 * var(--pad)); margin: 0 calc(-1 * var(--pad)) 0; container-type: inline-size; aspect-ratio: 1000 / 1395; overflow: clip; }
+.dc .dc-sirve{ --sy: 0; --mx: 0; position: relative; width: calc(100% + 2 * var(--pad)); margin: 0 calc(-1 * var(--pad)) 0; container-type: inline-size; aspect-ratio: 1000 / 745; overflow: clip; }
 .dc .dc-sirve__capa{ position: absolute; inset: 0; will-change: translate; }
 .dc .dc-sirve__capa img, .dc .dc-sirve__capa svg{ pointer-events: none; position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
-.dc .dc-sirve__copa{ translate: calc(var(--mx) * -4px) calc(var(--sy) * -12px); }
-.dc .dc-sirve__botella{ translate: calc(var(--mx) * -12px) calc(var(--sy) * -32px); animation: dc-vierte 7s ease-in-out infinite alternate; }
-@keyframes dc-vierte{ from{ rotate: -0.5deg; } to{ rotate: 0.6deg; } }
-.dc .dc-sirve__brillo{ animation: dc-corre 0.9s linear infinite; opacity: 0.5; }
-@keyframes dc-corre{ to{ stroke-dashoffset: -92; } }
-.dc .dc-sirve__ondas ellipse{ transform-box: fill-box; transform-origin: center; animation: dc-onda 2.7s ease-out infinite; opacity: 0; }
-@keyframes dc-onda{ 0%{ scale: 0.12; opacity: 0.85; } 100%{ scale: 1; opacity: 0; } }
-.dc .dc-sirve__burbujas .b{ animation: dc-burbuja 5.4s cubic-bezier(0.4, 0.1, 0.8, 0.6) infinite; opacity: 0; }
-.dc .dc-sirve__burbujas .v{ animation: dc-vaiven 1.7s ease-in-out infinite alternate; }
-@keyframes dc-vaiven{ from{ translate: -2px 0; } to{ translate: 2.5px 0; } }
-@keyframes dc-burbuja{ 0%{ translate: 0 0; opacity: 0; } 8%{ opacity: 1; } 82%{ opacity: 0.9; } 100%{ translate: 0 -98px; opacity: 0; } }
-@media (prefers-reduced-motion: reduce){ .dc :is(.dc-sirve__botella, .dc-sirve__brillo, .dc-sirve__ondas ellipse, .dc-sirve__burbujas .b, .dc-sirve__burbujas .v, .dc-oro i){ animation: none; } }
+.dc .dc-sirve__copa{ inset: auto 0; top: -65cqw; height: 139.5cqw; translate: calc(var(--mx) * -4px) calc(var(--sy) * -12px); }
+@media (prefers-reduced-motion: reduce){ .dc :is(.dc-oro i){ animation: none; } }
 
 /* Datos dentro de la ilustración: tinta oscura sobre el oro, en el hueco al lado de la copa. */
-.dc .dc-datos-vino{ position: absolute; left: 36%; right: 5%; top: 58%; bottom: 6%; display: flex; align-items: center; text-align: left; color: #1a1409; opacity: 0; translate: 0 14px; transition: opacity 1s var(--salida) 0.2s, translate 1s var(--salida) 0.2s; }
+.dc .dc-datos-vino{ position: absolute; left: 36%; right: 5%; top: 2%; bottom: 4%; display: flex; align-items: center; text-align: left; color: #1a1409; opacity: 0; translate: 0 14px; transition: opacity 1s var(--salida) 0.2s, translate 1s var(--salida) 0.2s; }
 .dc .dc-datos-vino[data-visible="true"]{ opacity: 1; translate: none; }
 .dc .dc-datos-vino dl{ width: 100%; display: grid; gap: 4.4cqw; }
 .dc .dc-datos-vino dt{ font: 600 max(13px, 3.5cqw) var(--dc-texto); color: #4a3008; letter-spacing: 0.02em; }
@@ -307,3 +305,4 @@ body:has(.dc.inv-columna){ --dc-marmol-fuera: url("/invitaciones/decada/tex-marm
 /* Letras con interlineado apretado: aire arriba y abajo para que el oro no se corte, sin mover el diseño. */
 .dc :is(.dc-hero__titulo, .dc-funda__titulo) .dc-foil{ padding-block: 0.1em; margin-block: -0.1em; }
 @media (prefers-reduced-motion: reduce){ .dc .dc-foil{ animation: none; } }
+.dc .dc-aportes__boton{ margin-top: 1.6rem; width: 100%; }

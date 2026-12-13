@@ -8,17 +8,17 @@ import type { Personal } from "../personal";
 import { Abierta } from "../rasgado/abierta";
 import { usarYoutube } from "./youtube";
 import Sirve from "./Sirve";
+import Destello from "./Destello";
 import { usarRsvp } from "../usarRsvp";
 
 /**
  * Estilo "Década" (The Golden Decade): un cumpleaños redondo como un LP.
  * Entrada: la funda negra con el número en foil; se saca el disco dorado
- * deslizándolo y empieza a sonar. Adentro, cinco pantallas:
+ * deslizándolo y empieza a sonar. Adentro, cuatro pantallas:
  *  1. apertura: título, disco girando sobre mármol negro, cuenta regresiva;
  *  2. contratapa: cuándo, hora, dónde, qué traer y los tres botones;
  *  3. notas de la funda interna: el mensaje y la lista de temas de la noche;
- *  4. aportes en vez de regalos;
- *  5. confirmación y firma.
+ *  4. confirmación (con la nota del regalo) y firma.
  * Textos en inglés (la fiesta es en Australia). Letra: 16 px lectura,
  * 13 px etiquetas, 24 a 40 px datos clave.
  */
@@ -59,7 +59,7 @@ function Disco({ numero, nombre, gira = false, className = "" }: { numero: strin
             <path id={`${id}a`} d="M50 50m-37 0a37 37 0 1 1 74 0" fill="none" />
             <path id={`${id}b`} d="M50 50m37 0a37 37 0 1 1-74 0" fill="none" />
             <text className="dc-disco__curva"><textPath href={`#${id}a`} startOffset="50%" textAnchor="middle">{nombre.toUpperCase()} · THE GOLDEN DECADE</textPath></text>
-            <text className="dc-disco__curva"><textPath href={`#${id}b`} startOffset="50%" textAnchor="middle">SIDE A · 33⅓ RPM · STEREO</textPath></text>
+            <text className="dc-disco__curva"><textPath href={`#${id}b`} startOffset="50%" textAnchor="middle">SIDE A · 30 RPM · STEREO</textPath></text>
             <text x="50" y="41" textAnchor="middle" className="dc-disco__numero">{numero}</text>
           </svg>
           <i />
@@ -132,23 +132,28 @@ function Funda({ numero, nombre, fecha, saludo, alAbrir }: { numero: string; nom
 
 /* ── Confirmación en inglés ─────────────────────────────────── */
 
-function Confirmar({ datos, personal, duerme, setDuerme }: { datos: Datos; personal?: Personal; duerme: boolean | null; setDuerme: (v: boolean) => void }) {
+function Confirmar({ datos, personal }: { datos: Datos; personal?: Personal }) {
   const r = usarRsvp({ slug: datos.slug, personal });
   const [nota, setNota] = useState("");
-  const juntar = (n: string, d: boolean | null) => r.setMensaje([n.trim(), d === null ? "" : `Overnight: ${d ? "yes ($80)" : "no ($50)"}.`].filter(Boolean).join(" "));
-  useEffect(() => { juntar(nota, duerme); }, [duerme]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const Opcion = ({ activa, onClick, children }: { activa: boolean; onClick: () => void; children: React.ReactNode }) => (
-    <button type="button" className="dc-opcion" aria-pressed={activa} onClick={onClick}><span aria-hidden="true" />{children}</button>
+  // El destello sólo al confirmar ahora, no al volver con la respuesta ya dada.
+  const [yaEstaba] = useState(r.enviado);
+  const titulo = useRef<HTMLParagraphElement>(null);
+  // Sin opción de "no voy" (pedido de Valentina): confirmar es decir que sí.
+  const { setAsiste } = r;
+  useEffect(() => setAsiste(true), [setAsiste]);
+  const pago = datos.escena.pago;
+  const regalo = (
+    <p className="dc-form__regalo">* If you&apos;re thinking about getting me something, I&apos;d much rather you help me cover some of the house expenses.{pago && <> <a href={pago} target="_blank" rel="noopener noreferrer">Contribute here</a></>}</p>
   );
 
   if (r.cerrado && !personal) return <p className="dc-texto">This invitation is personal. Please reply from the link you received.</p>;
   if (r.enviado) {
     return (
       <div className="dc-listo" role="status">
-        <p className="dc-listo__titulo">{r.asiste ? "You're on the list" : "Thank you for letting me know"}</p>
-        <p className="dc-texto">{r.asiste ? (duerme ? "Bed request noted. I'll be in touch with the details." : "I'll be in touch with the details. See you there!") : "You'll be missed. I'll raise a glass for you."}</p>
-        {personal && <button type="button" className="dc-enlace" onClick={() => r.setEnviado(false)}>Change my answer</button>}
+        <p ref={titulo} className="dc-listo__titulo">You're on the list</p>
+        <p className="dc-texto">I'll be in touch with the details. See you there!</p>
+        {pago && regalo}
+        {!yaEstaba && <Destello ancla={titulo} />}
       </div>
     );
   }
@@ -163,27 +168,14 @@ function Confirmar({ datos, personal, duerme, setDuerme }: { datos: Datos; perso
           <input value={r.nombre} onChange={(e) => r.setNombre(e.target.value)} autoComplete="name" maxLength={40} placeholder="First and last name" />
         </label>
       )}
-      <fieldset className="dc-campo">
-        <legend>Are you coming?</legend>
-        <Opcion activa={r.asiste === true} onClick={() => r.setAsiste(true)}>Yes, I'll be there</Opcion>
-        <Opcion activa={r.asiste === false} onClick={() => r.setAsiste(false)}>Sorry, I can't make it</Opcion>
-      </fieldset>
-      <div className="cm-pliegue dc-pliegue" data-abierto={r.asiste === true} inert={r.asiste !== true}>
-        <div>
-          <fieldset className="dc-campo">
-            <legend>Staying overnight?</legend>
-            <Opcion activa={duerme === true} onClick={() => setDuerme(true)}>Yes, save me a bed · $80</Opcion>
-            <Opcion activa={duerme === false} onClick={() => setDuerme(false)}>Just the party · $50</Opcion>
-          </fieldset>
-        </div>
-      </div>
       <label className="dc-campo">
         <span>A note for Valentina</span>
-        <textarea rows={3} maxLength={300} value={nota} onChange={(e) => { setNota(e.target.value); juntar(e.target.value, duerme); }} placeholder="Optional" />
+        <textarea rows={3} maxLength={300} value={nota} onChange={(e) => { setNota(e.target.value); r.setMensaje(e.target.value.trim()); }} placeholder="Optional" />
       </label>
-      {r.falta && (!r.nombre.trim() || r.asiste === null) && <p className="dc-aviso">Please add your name and let me know if you're coming.</p>}
+      {r.falta && !r.nombre.trim() && <p className="dc-aviso">Please add your name.</p>}
       {r.errorEnvio && <p role="alert" className="dc-aviso">Your reply didn&apos;t go through. Please try again.</p>}
-      <button type="button" className="dc-boton dc-boton--lleno" onClick={r.enviar} disabled={r.enviando}>{r.enviando ? "Sending…" : "Send my RSVP"}</button>
+      {regalo}
+      <button type="button" className="dc-boton dc-boton--lleno" onClick={r.enviar} disabled={r.enviando}>{r.enviando ? "Sending…" : "Yes, I'll be there"}</button>
     </div>
   );
 }
@@ -198,7 +190,6 @@ const TILDE = "M5 12.5 9.5 17 19 7.5";
 export default function InvitacionDecada({ invitacion, personal }: { invitacion: Datos; personal?: Personal }) {
   const e = invitacion.escena;
   const [abierta, setAbierta] = useState(false);
-  const [duerme, setDuerme] = useState<boolean | null>(null);
   const audio = usarMusica();
   const yt = usarYoutube(e.youtube);
   // Con video de YouTube manda ese reproductor (oculto); si no, el mp3 de siempre.
@@ -215,7 +206,7 @@ export default function InvitacionDecada({ invitacion, personal }: { invitacion:
   const q = (() => { try { return new URL(lugar.mapa).searchParams.get("q") ?? lugar.titulo; } catch { return lugar.titulo; } })();
   const comoLlegar = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}`;
 
-  // Del inicio hasta el amanecer: 4 pm a 6 am del día siguiente.
+  // Sin hora de cierre: el evento del calendario va hasta las 6 am del día siguiente.
   const calendario = (() => {
     if (!fecha) return null;
     const [h, mi] = lugar.hora.split(":").map(Number);
@@ -284,8 +275,8 @@ export default function InvitacionDecada({ invitacion, personal }: { invitacion:
             <Llega className="dc-datos-vino">
               <dl>
                 <div><dt>When</dt><dd className="dc-datos-vino__clave">{fechaLarga}</dd></div>
-                <div><dt>Time</dt><dd className="dc-datos-vino__clave">{hora12(lugar.hora)} until sunrise</dd></div>
-                <div><dt>Where</dt><dd className="dc-datos-vino__clave">{lugar.titulo}</dd><dd className="dc-datos-vino__sub">Exact address coming soon</dd></div>
+                <div><dt>Time</dt><dd className="dc-datos-vino__clave">From {hora12(lugar.hora)}</dd>{e.hasta && <dd className="dc-datos-vino__sub">{e.hasta}</dd>}</div>
+                <div><dt>Where</dt><dd className="dc-datos-vino__clave">{lugar.direccion.split(", ")[0]}</dd><dd className="dc-datos-vino__sub">{lugar.direccion.split(", ").slice(1).join(", ")}</dd></div>
               </dl>
             </Llega>
           </Sirve>
@@ -295,7 +286,7 @@ export default function InvitacionDecada({ invitacion, personal }: { invitacion:
               <a className="dc-boton" href={comoLlegar} target="_blank" rel="noopener noreferrer"><Icono d={PIN} />Map</a>
               {calendario && <a className="dc-boton" href={calendario} target="_blank" rel="noopener noreferrer"><Icono d={CALENDARIO} />Calendar</a>}
             </div>
-            {e.traer && <p className="dc-acciones__traer">Bring: {e.traer.charAt(0).toLowerCase() + e.traer.slice(1)}.</p>}
+            {e.traer && <p className="dc-acciones__traer">{e.traer}</p>}
           </div>
         </section>
 
@@ -312,45 +303,25 @@ export default function InvitacionDecada({ invitacion, personal }: { invitacion:
             <ol>
               {invitacion.cronograma?.map((h, i) => (
                 <li key={h.titulo}><Llega className="dc-tema" estilo={{ "--i": i } as React.CSSProperties}>
-                  <span className="dc-tema__n">{i < 3 ? `A${i + 1}` : `B${i - 2}`}</span>
                   <span className="dc-tema__titulo">{h.titulo}{h.detalle && <small>{h.detalle}</small>}</span>
                   <span className="dc-tema__hora">{h.hora}</span>
                 </Llega></li>
               ))}
             </ol>
-            <p className="dc-temas__pie">Expect good food, music, games, lots of laughs and beautiful memories together.</p>
+            <p className="dc-temas__pie">Expect good food, music, games, laughs and, most importantly, good company!</p>
           </div>
         </section>
 
-        {/* ── 4. Aportes en vez de regalos ── */}
-        {e.aportes && (
-          <section className="dc-seccion dc-aportes">
-            <h2 className="dc-titulo">Instead of gifts</h2>
-            <p className="dc-texto">Rather than receiving presents, I&apos;d really appreciate it if you could contribute towards the celebration. The property owner charges per guest, so this helps me cover the costs and make this day happen.</p>
-            <div className="dc-boletos">
-              {e.aportes.map((a) => (
-                <div key={a.titulo} className="dc-boleto">
-                  <span className="dc-boleto__monto"><small>$</small>{a.monto}<small>AUD</small></span>
-                  <span className="dc-boleto__titulo">{a.titulo}</span>
-                  <span className="dc-boleto__detalle">{a.detalle}</span>
-                </div>
-              ))}
-            </div>
-            <p className="dc-texto dc-aportes__pago">{e.pago ?? "Tell me which one in your RSVP below. Payment details are sent after you reply."}</p>
-          </section>
-        )}
-
         {/* ── 5. Confirmación y firma ── */}
         <section className="dc-seccion dc-cierre" id="rsvp">
-          <h2 className="dc-titulo">Will you be there?</h2>
-          <p className="dc-texto">Please RSVP as soon as possible.</p>
-          <Confirmar datos={invitacion} personal={personal} duerme={duerme} setDuerme={setDuerme} />
+          <p className="dc-texto">The owner charges me per guest, so please confirm as soon as you can. It would be really appreciated!</p>
+          <Confirmar datos={invitacion} personal={personal} />
           {/* Despedida: el vinilo corazón dorado en su funda de plástico, con la firma sobre la etiqueta. */}
           <Llega className="dc-corazon">
             <img src="/invitaciones/decada/corazon.webp" alt="" width={900} height={900} loading="lazy" decoding="async" />
             <p className="dc-corazon__frase">{e.gracias}!</p>
             <div className="dc-corazon__firma">
-              <p>With love, always,</p>
+              <p>Con amor, always,</p>
               <p className="dc-corazon__nombre">{nombre}</p>
             </div>
           </Llega>

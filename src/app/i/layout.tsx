@@ -1,4 +1,4 @@
-import { Comforter_Brush, Italiana, Italianno, WindSong, Alfa_Slab_One, Arvo, Barlow, Barlow_Condensed, Bodoni_Moda, DM_Sans, DM_Serif_Display, Mrs_Saint_Delafield, Frank_Ruhl_Libre, Cormorant_Garamond, Cormorant_SC, DM_Mono, Cedarville_Cursive, Fraunces, Instrument_Serif, Kaushan_Script, Newsreader, La_Belle_Aurore, Pinyon_Script, Shadows_Into_Light_Two } from "next/font/google";
+import { Bebas_Neue, Comforter_Brush, Italiana, Italianno, WindSong, Alfa_Slab_One, Arvo, Barlow, Barlow_Condensed, Bodoni_Moda, DM_Sans, DM_Serif_Display, Mrs_Saint_Delafield, Frank_Ruhl_Libre, Cormorant_Garamond, Cormorant_SC, DM_Mono, Cedarville_Cursive, Fraunces, Instrument_Serif, Kaushan_Script, Newsreader, La_Belle_Aurore, Pinyon_Script, Shadows_Into_Light_Two } from "next/font/google";
 import "./invitacion.css";
 import "./fotomaton.css";
 import "./funcion.css";
@@ -111,8 +111,10 @@ const italianno = Italianno({ variable: "--font-italianno", subsets: ["latin"], 
 /* Pasaporte: la letra de las tarjetas de embarque. */
 const barlow = Barlow_Condensed({ variable: "--font-barlow", subsets: ["latin"], weight: ["300", "400", "500", "600", "700"], display: "swap", preload: false });
 const barlowTexto = Barlow({ variable: "--font-barlow-texto", subsets: ["latin"], weight: ["400", "500", "600"], display: "swap", preload: false });
+/* Década: la letra que eligió Valentina para su nombre. */
+const bebas = Bebas_Neue({ variable: "--font-bebas", subsets: ["latin"], weight: "400", display: "swap", preload: false });
 const cormorantSc = Cormorant_SC({ variable: "--font-cormorant-sc", subsets: ["latin"], weight: ["500", "600"], display: "swap", preload: false });
 
 export default function InvitacionLayout({ children }: { children: React.ReactNode }) {
-  return <div className={`inv ${pinyon.variable} ${cormorant.variable} ${bodoni.variable} ${mono.variable} ${mano.variable} ${firma.variable} ${pincel.variable} ${birome.variable} ${fraunces.variable} ${instrument.variable} ${newsreader.variable} ${arvo.variable} ${alfa.variable} ${frank.variable} ${delafield.variable} ${dmSerif.variable} ${dmSans.variable} ${windsong.variable} ${pincelSeco.variable} ${italiana.variable} ${italianno.variable} ${cormorantSc.variable} ${barlow.variable} ${barlowTexto.variable}`}>{children}<CorteServicio /></div>;
+  return <div className={`inv ${pinyon.variable} ${cormorant.variable} ${bodoni.variable} ${mono.variable} ${mano.variable} ${firma.variable} ${pincel.variable} ${birome.variable} ${fraunces.variable} ${instrument.variable} ${newsreader.variable} ${arvo.variable} ${alfa.variable} ${frank.variable} ${delafield.variable} ${dmSerif.variable} ${dmSans.variable} ${windsong.variable} ${pincelSeco.variable} ${italiana.variable} ${italianno.variable} ${cormorantSc.variable} ${barlow.variable} ${barlowTexto.variable} ${bebas.variable}`}>{children}<CorteServicio /></div>;
 }
