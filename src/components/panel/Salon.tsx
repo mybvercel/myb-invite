@@ -411,7 +411,7 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
             <Elegir rotulo="Luces" valor={salon.luces ?? "calidas"} opciones={LUCES_SALON} onCambiar={(v) => ponerSalon({ luces: v })} />
             <Elegir rotulo="Sillas" valor={salon.sillas ?? "tiffany"} opciones={SILLAS} onCambiar={(v) => ponerSalon({ sillas: v })} />
             <Elegir rotulo="Centros de mesa" valor={salon.centros ?? "bajos"} opciones={CENTROS} onCambiar={(v) => ponerSalon({ centros: v })} />
-            <Elegir rotulo="Manteles" valor={salon.manteles ?? "blanco"} opciones={MANTELES} onCambiar={(v) => ponerSalon({ manteles: v })} />
+            <SelectorFotos rotulo="Manteles" familia="mesas" valor={salon.manteles ?? "blanco"} opciones={MANTELES} onElegir={(v) => ponerSalon({ manteles: v })} />
             <label className="pnl-check pnl-salon__ventanales">
               <input type="checkbox" checked={!!salon.ventanales} onChange={(e) => ponerSalon({ ventanales: e.target.checked || undefined })} />
               Paredes con ventanales
@@ -735,6 +735,9 @@ export function Salon({ doc, cambiar, seleccionInicial }: { doc: DocPanel; cambi
                 onCambiar={(v: FormaPieza) => editar({ forma: v }, "forma")}
               />
             )}
+            {elegido.tipo === "mesa" && (
+              <SelectorFotos rotulo="Manteles (todas las mesas)" familia="mesas" valor={salon.manteles ?? "blanco"} opciones={MANTELES} onElegir={(v) => ponerSalon({ manteles: v })} />
+            )}
             {elegido.clase === "entrada" && (
               <SelectorPuertas valor={varianteDe(elegido)} onElegir={(id) => editar({ variante: id, ...(PUERTAS.find((p) => p.id === id) ? { ancho: PUERTAS.find((p) => p.id === id)!.ancho, largo: 0.6 } : {}) }, "variante")} />
             )}
@@ -934,6 +937,24 @@ const EVENTOS: { id: Evento | "todos"; nombre: string }[] = [
   { id: "barmitzva", nombre: "Bar Mitzvá" },
 ];
 const GRUPOS_PUERTA: Record<string, string> = { simple: "De una hoja", doble: "Dobles", arco: "Arcos y grandes", rustica: "Rústicas y telas" };
+
+/** Elegir con foto: miniaturas pre-renderizadas en el estudio (public/salon3d/<familia>/<id>.webp). */
+function SelectorFotos<T extends string>({ rotulo, familia, valor, opciones, onElegir }: { rotulo: string; familia: string; valor: T; opciones: { id: T; nombre: string }[]; onElegir: (v: T) => void }) {
+  return (
+    <div className="pnl-puertas">
+      <p className="pnl-rotulo">{rotulo}</p>
+      <div className="pnl-puertas__grilla" role="radiogroup" aria-label={rotulo}>
+        {opciones.map((o) => (
+          <button key={o.id} role="radio" aria-checked={valor === o.id} className="pnl-puertas__opcion" onClick={() => onElegir(o.id)} title={o.nombre}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="pnl-puertas__foto" src={`/salon3d/${familia}/${o.id}.webp`} alt="" loading="lazy" width={180} height={220} />
+            <span>{o.nombre}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /** Catálogo visual de puertas: miniaturas renderizadas una vez (public/salon3d/puertas). */
 function SelectorPuertas({ valor, onElegir }: { valor: string; onElegir: (id: string) => void }) {

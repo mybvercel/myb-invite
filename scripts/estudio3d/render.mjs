@@ -29,9 +29,11 @@ execSync(`npx -y esbuild@0.24.0 "${join(aqui, familia + ".ts")}" --bundle --form
 writeFileSync(join(dist, "index.html"), `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#fff"><div id="hoja"></div><script type="module" src="./${familia}.js"></script>`);
 
 // 2. Servirla en un puerto local.
-const tipos = { ".html": "text/html", ".js": "text/javascript" };
+const tipos = { ".html": "text/html", ".js": "text/javascript", ".webp": "image/webp", ".glb": "model/gltf-binary" };
 const srv = createServer((req, res) => {
-  const f = join(dist, decodeURIComponent(new URL(req.url, "http://x").pathname));
+  // /salon3d/... sale de public: las familias que arman piezas del salón usan los mismos recursos.
+  const ruta = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  const f = ruta.startsWith("/salon3d/") ? join(raiz, "public", ruta) : join(dist, ruta);
   if (!existsSync(f)) return res.writeHead(404).end();
   res.writeHead(200, { "content-type": tipos[extname(f)] ?? "application/octet-stream" }).end(readFileSync(f));
 }).listen(8799);

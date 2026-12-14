@@ -14,13 +14,13 @@ import type { Clase } from "./tipos";
 /** Cómo se dice cada cosa además de su nombre. Todo sin tildes y en minúscula. */
 const SINONIMOS: Partial<Record<Clase, string[]>> = {
   redonda: ["mesa", "circular", "mesa redonda", "mesa chica"],
-  rectangular: ["mesa", "larga", "mesa larga", "mesa rectangular"],
+  rectangular: ["mesa", "larga", "mesa larga", "mesa rectangular", "mesa de madera", "mesa de roble", "sin mantel"],
   imperial: ["mesa imperial", "principal", "mesa principal", "novios", "mesa de los novios", "mesa de honor", "mesa de familia"],
   pista: ["baile", "bailar", "bailable", "pista de baile", "danza", "pista de danza"],
   escenario: ["tarima", "stage", "tablado", "estrado", "subir"],
   dj: ["cabina", "cabina dj", "musica", "sonido", "consola", "parlantes", "tornamesa"],
   barra: ["bar", "tragos", "barra de tragos", "barra libre", "bebidas", "mostrador", "cantina"],
-  dulce: ["mesa dulce", "dulces", "torta", "tortas", "postre", "postres", "candy bar", "mesa de tortas", "mesa de postres"],
+  dulce: ["mesa dulce", "dulces", "torta", "tortas", "postre", "postres", "candy bar", "mesa de tortas", "mesa de postres", "torta de chocolate", "torta de zanahoria", "cupcakes"],
   columna: ["pilar", "poste", "columnas", "pilares"],
   bano: ["banos", "sanitario", "sanitarios", "toilette", "toilet", "wc", "lavabo", "tocador", "bano de mujeres", "bano de hombres"],
   cocina: ["cocinas", "office", "catering", "lavado", "cocinar"],

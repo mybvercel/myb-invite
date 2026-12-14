@@ -10,7 +10,15 @@ Amazon Berkeley Objects (https://amazon-berkeley-objects.s3.amazonaws.com/index.
   "Amazon Berkeley Objects", Collins et al., Amazon.com, Inc.
   silla-plegable.glb (AmazonCommercial Classic Folding Chair), farol-abo.glb
   (Stone & Beam Rustic Faux Wood Lantern), faroles-velas.glb (Stone & Beam
-  Farmhouse Candle Holder Lantern). Modificados: escala, compresión y texturas reducidas.
+  Farmhouse Candle Holder Lantern), mesa-rect-roble.glb (Stone & Beam Glenwood
+  Modern Industrial Metal Base Dining Room Table, 3dmodel_id B075YMW6LH).
+  Modificados: escala, compresión y texturas reducidas.
+
+Poly Haven — CC0 (modelos agregados para la mesa dulce):
+  torta-chocolate.glb  Strawberry Chocolate Cake, Kuutti Siitonen — https://polyhaven.com/a/strawberry_chocolate_cake
+                       (simplificada a unos 6.000 triángulos, texturas a 512)
+  torta-zanahoria.glb  Carrot Cake, Greg Zaal (foto) y James Ray Cock (proceso) — https://polyhaven.com/a/carrot_cake
+                       (texturas a 512)
 
 Optimizados con glTF-Transform (meshopt + WebP).
 

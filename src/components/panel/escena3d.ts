@@ -964,9 +964,15 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
     const alto = 0.76;
     const manteles = salon.manteles ?? "blanco";
     const mesaMadera = manteles === "madera" && e.clase === "redonda" ? modelo("mesa-redonda-madera") : null;
+    const mesaRecta = manteles === "madera" && e.clase !== "redonda" ? modelo("mesa-rect-roble") : null;
     if (mesaMadera) {
       // Mesa de madera real, al diámetro y la altura de esta mesa.
       lote.sumarModelo("mesa-redonda-madera", en(base, 0, 0, 0, 0, [w / mesaMadera.tam.x, alto / mesaMadera.tam.y, w / mesaMadera.tam.z]));
+    } else if (mesaRecta) {
+      // Mesas de roble con base de acero (modelo real de ABO). La imperial es una fila de mesas
+      // de unos 2 m juntas, como se arma en un salón: cada una casi a su medida, sin estirarla.
+      const n = Math.max(1, Math.round(w / 1.95));
+      for (let k = 0; k < n; k++) lote.sumarModelo("mesa-rect-roble", en(base, -w / 2 + (k + 0.5) * (w / n), 0, 0, 0, [w / n / mesaRecta.tam.x - 0.002, alto / mesaRecta.tam.y, d / mesaRecta.tam.z]));
     } else if (manteles === "madera") {
       // Tapa de roble barnizado y patas de nogal, con canto redondeado.
       const tabla = maderaReal("roble");
@@ -1168,12 +1174,25 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
         cinta.position.y = 0.8 + i * 0.16;
         g.add(cinta);
       });
+      // A cada lado, una torta real (escaneada, Poly Haven) sobre una tortera baja de vidrio,
+      // y más afuera la bandeja de cupcakes si entra en la mesa.
+      const xTorta = Math.min(w * 0.26, w / 2 - 0.16);
+      const xCup = w * 0.41;
+      const entraCup = xCup - xTorta >= 0.3 && xCup + 0.17 <= w / 2;
       for (const sx of [-1, 1]) {
+        const torta = modelo(sx < 0 ? "torta-chocolate" : "torta-zanahoria");
+        const puesta = !!torta && xTorta - 0.16 > 0.36;
+        if (puesta) {
+          lote.sumar("tortera", () => [new THREE.LatheGeometry([[0.0005, 0], [0.06, 0], [0.065, 0.008], [0.02, 0.02], [0.018, 0.085], [0.15, 0.09], [0.152, 0.1], [0.0005, 0.1]].map(([x, y]) => new THREE.Vector2(x, y)), 36), cristal()], en(base, sx * xTorta, 0.78, 0), false);
+          lote.sumarModelo(sx < 0 ? "torta-chocolate" : "torta-zanahoria", en(base, sx * xTorta, 0.882, 0, sx * 0.6));
+        }
+        if (puesta && !entraCup) continue;
+        const xc = puesta ? xCup : w * 0.3;
         // Bandeja de pie con cupcakes.
-        g.add(malla(new THREE.LatheGeometry([[0.0005, 0], [0.07, 0], [0.075, 0.01], [0.016, 0.03], [0.012, 0.28], [0.0005, 0.3]].map(([x, y]) => new THREE.Vector2(x, y)), 20), doradoSilla(), sx * w * 0.3, 0.78, 0));
-        g.add(cilindro(0.16, 0.012, porcelana(), sx * w * 0.3, 1.08, 0, 32));
+        g.add(malla(new THREE.LatheGeometry([[0.0005, 0], [0.07, 0], [0.075, 0.01], [0.016, 0.03], [0.012, 0.28], [0.0005, 0.3]].map(([x, y]) => new THREE.Vector2(x, y)), 20), doradoSilla(), sx * xc, 0.78, 0));
+        g.add(cilindro(0.16, 0.012, porcelana(), sx * xc, 1.08, 0, 32));
         for (let k = 0; k < 6; k++) {
-          const cx = sx * w * 0.3 + Math.cos(k * 1.05) * 0.1;
+          const cx = sx * xc + Math.cos(k * 1.05) * 0.1;
           const cz = Math.sin(k * 1.05) * 0.1;
           lote.sumar("cupcake-pirotin", () => [new THREE.CylinderGeometry(0.03, 0.022, 0.035, 14).translate(0, 0.0175, 0), fijo("pirotin", () => new THREE.MeshStandardMaterial({ color: "#d9c3a1", roughness: 0.6, metalness: 0.2 }))], en(base, cx, 1.092, cz), false);
           const glaseado = ["#efb3bf", "#f4dcc0", "#d5e6cf"][k % 3];
@@ -1665,6 +1684,7 @@ export function necesarios(salon: Salon): { modelos: string[]; texturas: string[
   if (hayMesas && silla) m.add(silla);
   if (hayMesas && salon.manteles === "madera") {
     m.add("mesa-redonda-madera");
+    m.add("mesa-rect-roble");
     t.add("madera");
   }
   // Manteles, almohadones y servilletas: el tejido real; la crossback es de nogal.
@@ -1680,6 +1700,7 @@ export function necesarios(salon: Salon): { modelos: string[]; texturas: string[
     if (e.tipo === "zona") t.add(pisoDeZona(e));
     if (e.clase === "pista") t.add(v === "madera" ? "madera" : v === "marmol" ? "marmol" : v === "led" ? "pared" : "pista");
     if (e.clase === "barra") ["banqueta-barra", "botellas"].forEach((x) => m.add(x));
+    if (e.clase === "dulce") ["torta-chocolate", "torta-zanahoria"].forEach((x) => m.add(x));
     const tex: Partial<Record<Clase, string[]>> = { barra: ["nogal", "marmol"], escenario: ["nogal", "mantel"], dulce: ["mantel"], galeria: ["roble", "nogal"], alfombra: ["terciopelo"], entrada: ["terciopelo"], mesaalta: ["mantel", "roble"], arco: ["roble"], cartel: ["nogal"], luz: ["nogal"], pileta: ["marmol"] };
     for (const x of tex[e.clase] ?? []) t.add(x);
     if (e.clase === "living") {
