@@ -31,14 +31,12 @@ export const valentina30: InvitacionEscena = {
     hasta: "till Valentina says otherwise",
     traer: "Just bring your favourite drinks, swimsuit and best vibes. I'll take care of the rest (hopefully Victoria will help).",
     // Falta el enlace para aportar: al cargarlo en `pago` aparece el botón "Contribute".
-    gracias: "See you there",
+    gracias: "Can't wait to celebrate with you",
   },
   cronograma: [
     { hora: "5:00 pm", titulo: "Settle in at the beach house", detalle: "" },
     { hora: "Golden hour", titulo: "Good food & music", detalle: "" },
     { hora: "8:29 pm", titulo: "Sunset over Henley", detalle: "" },
-    { hora: "", titulo: "Games, laughs & dancing", detalle: "" },
-    { hora: "", titulo: "Till Valentina says otherwise", detalle: "" },
   ],
   lugares: [{ tipo: "Fiesta", titulo: "Henley Beach", hora: "17:00", direccion: "109 Esplanade, Henley Beach South, SA 5022", mapa: mapa("-34.9291485,138.4962196") }],
   diseno: { acento: "#c9a45a", fondo: "#0e0d0b", fuente: "Georgia, serif", opacidadHero: 0.15 },

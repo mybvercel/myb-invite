@@ -142,9 +142,6 @@ function Confirmar({ datos, personal }: { datos: Datos; personal?: Personal }) {
   const { setAsiste } = r;
   useEffect(() => setAsiste(true), [setAsiste]);
   const pago = datos.escena.pago;
-  const regalo = (
-    <p className="dc-form__regalo">* If you&apos;re thinking about getting me something, I&apos;d much rather you help me cover some of the house expenses.{pago && <> <a href={pago} target="_blank" rel="noopener noreferrer">Contribute here</a></>}</p>
-  );
 
   if (r.cerrado && !personal) return <p className="dc-texto">This invitation is personal. Please reply from the link you received.</p>;
   if (r.enviado) {
@@ -152,7 +149,12 @@ function Confirmar({ datos, personal }: { datos: Datos; personal?: Personal }) {
       <div className="dc-listo" role="status">
         <p ref={titulo} className="dc-listo__titulo">You're on the list</p>
         <p className="dc-texto">I'll be in touch with the details. See you there!</p>
-        {pago && regalo}
+        {/* El regalo se menciona recién acá, cuando ya confirmó. */}
+        <div className="dc-regalo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5h16v10H4ZM3 7h18v3.5H3ZM12 7v13.5M12 7c-1.5-4-6-4-5.5-1.5C6.8 7 9 7 12 7Zm0 0c1.5-4 6-4 5.5-1.5C17.2 7 15 7 12 7Z" /></svg>
+          <p>If you&apos;re thinking about getting me something, I&apos;d much rather you help me cover some of the house expenses.</p>
+          {pago && <a className="dc-boton" href={pago} target="_blank" rel="noopener noreferrer">Contribute</a>}
+        </div>
         {!yaEstaba && <Destello ancla={titulo} />}
       </div>
     );
@@ -174,7 +176,6 @@ function Confirmar({ datos, personal }: { datos: Datos; personal?: Personal }) {
       </label>
       {r.falta && !r.nombre.trim() && <p className="dc-aviso">Please add your name.</p>}
       {r.errorEnvio && <p role="alert" className="dc-aviso">Your reply didn&apos;t go through. Please try again.</p>}
-      {regalo}
       <button type="button" className="dc-boton dc-boton--lleno" onClick={r.enviar} disabled={r.enviando}>{r.enviando ? "Sending…" : "Yes, I'll be there"}</button>
     </div>
   );
@@ -314,7 +315,6 @@ export default function InvitacionDecada({ invitacion, personal }: { invitacion:
 
         {/* ── 5. Confirmación y firma ── */}
         <section className="dc-seccion dc-cierre" id="rsvp">
-          <p className="dc-texto">The owner charges me per guest, so please confirm as soon as you can. It would be really appreciated!</p>
           <Confirmar datos={invitacion} personal={personal} />
           {/* Despedida: el vinilo corazón dorado en su funda de plástico, con la firma sobre la etiqueta. */}
           <Llega className="dc-corazon">

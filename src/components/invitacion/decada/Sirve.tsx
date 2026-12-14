@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 
 /**
- * La copa de vino, en 2.5D: una capa renderizada en 3D (three.js, aparte) con
+ * La copa de champagne, en 2.5D: una capa renderizada en 3D (three.js, aparte) con
  * transparencia, que se mueve con el scroll y el mouse.
  */
 
