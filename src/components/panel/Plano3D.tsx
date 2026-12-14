@@ -11,7 +11,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { contornoSalon, dentro, ocupa } from "@/panel/geometria";
 import { encerrar } from "@/panel/logica";
 import type { Clase, Elemento, Salon } from "@/panel/tipos";
-import { ALTO_PARED, armarEscena, armarSuelta, liberarTexturas, necesarios, type Escena } from "./escena3d";
+import { armarEscena, armarSuelta, liberarTexturas, necesarios, type Escena } from "./escena3d";
 import { APERTURA, curva, DURACION } from "./puertas3d";
 import { cargar } from "./recursos3d";
 
@@ -158,7 +158,9 @@ export function Plano3D({ salon, ocupacion, seleccion, onSeleccionar, onMover, o
     el.appendChild(renderer.domElement);
 
     const escena = new THREE.Scene();
-    const camara = new THREE.PerspectiveCamera(40, 1, 0.1, 900);
+    // El plano cercano a 30 cm (la cámara nunca se acerca a menos de 3 m): mucha más precisión de
+    // profundidad lejos, así dos superficies cercanas (una alfombra y el piso) no titilan.
+    const camara = new THREE.PerspectiveCamera(40, 1, 0.3, 900);
     const controles = new OrbitControls(camara, renderer.domElement);
     controles.enableDamping = true;
     controles.maxPolarAngle = Math.PI / 2.08;
@@ -211,7 +213,10 @@ export function Plano3D({ salon, ocupacion, seleccion, onSeleccionar, onMover, o
     const niebla = new THREE.Fog(0xffffff, 100, 400);
     escena.fog = niebla;
 
-    const composer = new EffectComposer(renderer);
+    // Con antialiasing de verdad (MSAA): el composer dibuja en su propio destino, que sin muestras
+    // deja los bordes en serrucho y hace "caminar" las líneas finas al mover la cámara.
+    const destino = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: movil ? 2 : 4 });
+    const composer = new EffectComposer(renderer, destino);
     composer.addPass(new RenderPass(escena, camara));
     const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.35, 0.9);
     composer.addPass(bloom);
@@ -432,7 +437,12 @@ export function Plano3D({ salon, ocupacion, seleccion, onSeleccionar, onMover, o
     m.escena.add(m.armado.grupo);
     aplicarMomento(m, prefsRef.current);
     marcar(m, salon, vivo.current.seleccion);
-    m.dibujar();
+    // Los materiales nuevos se compilan en paralelo antes de dibujar (si no, la página se congela un rato).
+    const r = m.renderer;
+    void r
+      .compileAsync(m.escena, m.camara)
+      .catch(() => undefined)
+      .then(() => motor.current === m && m.dibujar());
     // Lo real que falte (sillas, arañas, texturas) baja aparte; mientras, se ve lo dibujado por código.
     let vigente = true;
     const p = cargar(necesarios(salon));
@@ -674,7 +684,9 @@ function recortar(m: Motor, modo: Paredes) {
   for (const p of m.armado.paredes) {
     const tapa = (c.x - p.x) * p.nx + (c.z - p.z) * p.nz > 0;
     const bajar = modo === "bajas" || (modo === "recortadas" && tapa);
-    p.obj.scale.y = bajar ? 0.36 / ALTO_PARED : 1;
+    // El dintel de una puerta no se achica (quedaría flotando cruzado sobre la puerta): se esconde.
+    if (p.obj.userData.dintel) p.obj.visible = !bajar;
+    else p.obj.scale.y = bajar ? (p.obj.userData.bajo as number) : 1;
   }
 }
 
@@ -751,7 +763,8 @@ function aplicarMomento(m: Motor, p: Prefs) {
   m.bloom.strength = k.bloom;
   // De noche no hay cielo: umbral bajo para que brillen los focos. De día y al atardecer,
   // por encima de lo que puede dar el cielo (CIELO_MAX): sólo brillan las fuentes de luz.
-  m.bloom.threshold = noche ? 0.86 : CIELO_MAX + 0.15;
+  // De noche, por encima de un mantel blanco bien iluminado (~1): brillan sólo focos, velas y LED.
+  m.bloom.threshold = noche ? 1.05 : CIELO_MAX + 0.15;
   if (m.armado?.techo) m.armado.techo.visible = p.techo;
 }
 

@@ -1,8 +1,10 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { contornoPieza, contornoSalon, dentro, ladoDe, ocupa, paredesConPuertas, puertasDe, terrenoDe, type Pt } from "@/panel/geometria";
-import { formaDe, pisoDeZona, varianteDe, type Elemento, type Piso, type Salon } from "@/panel/tipos";
+import { formaDe, pisoDeZona, varianteDe, type Clase, type Elemento, type Piso, type Salon } from "@/panel/tipos";
 import { arbolesDe, puntosEnBorde, sillas } from "./Muebles";
+import { metal, pintura, uvMetros } from "./materiales3d";
+import { bajoPlato, copa, copaArbol, cristal, cubierto, doradoSilla, follaje, hoja as materialHoja, hojaGeo, hortensia, maderaReal, mantelRecto, mantelRedondo, materialSilla, petalo, plato, porcelana, rosa, servilleta, silla, tela } from "./mobiliario3d";
 import { altoPuerta, APERTURA, armarPuerta, type Puerta } from "./puertas3d";
 import { modelo, texturaReal } from "./recursos3d";
 
@@ -18,6 +20,10 @@ import { modelo, texturaReal } from "./recursos3d";
 
 export const ALTO_PARED = 3.2;
 const SALON_Y = 0.12; // el piso del salón está un escalón arriba del terreno
+/** Espesor de las paredes: van del contorno hacia afuera (la cara de adentro es el borde del salón). */
+const PARED = 0.22;
+/** Cuánto queda de pared al bajarla (como fracción del alto total, desde el terreno). */
+export const ALTO_BAJA = (0.36 + SALON_Y) / (ALTO_PARED + SALON_Y);
 
 /* ── Texturas dibujadas en un lienzo (una vez por material) ──────────── */
 
@@ -71,7 +77,7 @@ function normalDesdeAlturas(alt: HTMLCanvasElement, fuerza = 2.5) {
   return salida;
 }
 
-type Material3D = Piso | "pista-led" | "agua" | "afuera" | "mantel" | "terciopelo" | "pared";
+type Material3D = Piso | "pista" | "pista-led" | "agua" | "afuera" | "mantel" | "terciopelo" | "pared";
 
 function textura(tipo: Material3D): Textura {
   const ya = texturas.get(tipo);
@@ -187,10 +193,11 @@ function textura(tipo: Material3D): Textura {
       break;
     }
     case "damero":
+    case "pista":
     case "pista-led": {
       metros = 1;
-      rugosidad = tipo === "damero" ? 0.22 : 0.3;
-      const [claro, oscuro] = tipo === "damero" ? ["#efebe4", "#2d2b29"] : ["#2a2530", "#3a3242"];
+      rugosidad = tipo === "pista-led" ? 0.3 : 0.22;
+      const [claro, oscuro] = tipo === "pista-led" ? ["#2a2530", "#3a3242"] : ["#efebe4", "#2d2b29"];
       for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) baldosa(i * 256, j * 256, 256, 256, (i + j) % 2 ? oscuro : claro, 2);
       break;
     }
@@ -293,7 +300,7 @@ function textura(tipo: Material3D): Textura {
   const normal = new THREE.CanvasTexture(normalDesdeAlturas(alto, fuerza));
   for (const t of [map, normal]) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
+    t.anisotropy = 16;
     t.repeat.set(1 / metros, 1 / metros);
   }
   map.userData.compartido = normal.userData.compartido = true;
@@ -312,16 +319,19 @@ function materialPiso(tipo: Material3D, extra: THREE.MeshStandardMaterialParamet
       map: opciones.soloRelieve ? null : real.map,
       normalMap: real.normal,
       roughnessMap: real.rugosidad,
+      aoMap: real.ao,
+      aoMapIntensity: 0.85,
       normalScale: new THREE.Vector2(0.8, 0.8),
       roughness: tipo === "marmol" ? 1.1 : 1.6,
       metalness: 0,
       ...(tipo === "afuera" ? { color: "#c7d3ba" } : {}),
       ...extra,
     });
-    return conRugosidadMinima(m, tipo === "marmol" ? 0.35 : 0.6);
+    // Variación grande (cada ~9 m) en el tono y el brillo: que no se note la repetición de la foto.
+    return conRugosidadMinima(m, tipo === "marmol" || tipo === "pista" ? 0.35 : 0.6, opciones.soloRelieve ? 0 : real.metros);
   }
   const t = textura(tipo);
-  return new THREE.MeshStandardMaterial({
+  const m = new THREE.MeshStandardMaterial({
     map: t.map,
     normalMap: t.normal,
     normalScale: new THREE.Vector2(0.6, 0.6),
@@ -329,6 +339,48 @@ function materialPiso(tipo: Material3D, extra: THREE.MeshStandardMaterialParamet
     metalness: 0,
     ...extra,
   });
+  // La pista de damero es lustrada, pero no un espejo: sin el manchón del foco de noche.
+  return tipo === "damero" || tipo === "pista" || tipo === "pista-led" ? conRugosidadMinima(m, 0.38) : m;
+}
+
+let macro: THREE.CanvasTexture | null = null;
+/** Ruido suave y repetible de 256 px: manchas grandes para variar el tono de los pisos. */
+function ruidoMacro() {
+  if (macro) return macro;
+  const px = 256;
+  const c = document.createElement("canvas");
+  c.width = c.height = px;
+  const x = c.getContext("2d")!;
+  const img = x.createImageData(px, px);
+  const a = azar(4242);
+  const capas = [4, 8, 16, 32].map((n) => ({ n, v: Float32Array.from({ length: n * n }, () => a()) }));
+  for (let j = 0; j < px; j++) {
+    for (let i = 0; i < px; i++) {
+      let s = 0;
+      let amp = 0.5;
+      for (const { n, v } of capas) {
+        const fx = (i / px) * n;
+        const fy = (j / px) * n;
+        const x0 = Math.floor(fx);
+        const y0 = Math.floor(fy);
+        const tx = fx - x0;
+        const ty = fy - y0;
+        const ux = tx * tx * (3 - 2 * tx);
+        const uy = ty * ty * (3 - 2 * ty);
+        const g = (p: number, q: number) => v[((q + n) % n) * n + ((p + n) % n)];
+        s += amp * (g(x0, y0) * (1 - ux) * (1 - uy) + g(x0 + 1, y0) * ux * (1 - uy) + g(x0, y0 + 1) * (1 - ux) * uy + g(x0 + 1, y0 + 1) * ux * uy);
+        amp *= 0.5;
+      }
+      const k = (j * px + i) * 4;
+      img.data[k] = img.data[k + 1] = img.data[k + 2] = Math.max(0, Math.min(255, (s / 0.9375) * 255));
+      img.data[k + 3] = 255;
+    }
+  }
+  x.putImageData(img, 0, 0);
+  macro = new THREE.CanvasTexture(c);
+  macro.wrapS = macro.wrapT = THREE.RepeatWrapping;
+  macro.userData.compartido = true;
+  return macro;
 }
 
 /**
@@ -337,12 +389,21 @@ function materialPiso(tipo: Material3D, extra: THREE.MeshStandardMaterialParamet
  * foco como un punto que el bloom convierte en manchón. Con un piso de
  * verdad (parquet encerado, porcelanato) eso no pasa: nunca baja de `min`.
  */
-function conRugosidadMinima<T extends THREE.MeshStandardMaterial>(m: T, min: number) {
+function conRugosidadMinima<T extends THREE.MeshStandardMaterial>(m: T, min: number, metros = 0) {
+  // Variación grande: el mapa de ruido se lee cada ~9 m (las UV de la foto vienen en "repeticiones").
+  const k = metros && m.normalMap ? metros / 9 : 0;
+  const tex = k ? ruidoMacro() : null;
   m.onBeforeCompile = (sh) => {
+    if (tex) {
+      sh.uniforms.ruidoMacro = { value: tex };
+      sh.fragmentShader = `uniform sampler2D ruidoMacro;\n${sh.fragmentShader}`.replace("#include <map_fragment>", `#include <map_fragment>
+	float macroV = texture2D( ruidoMacro, vNormalMapUv * ${k.toFixed(4)} ).r;
+	diffuseColor.rgb *= mix( 0.86, 1.1, macroV );`);
+    }
     sh.fragmentShader = sh.fragmentShader.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-	roughnessFactor = max( roughnessFactor, ${min.toFixed(2)} );`);
+	roughnessFactor = max( roughnessFactor${tex ? " * mix( 0.88, 1.12, macroV )" : ""}, ${min.toFixed(2)} );`);
   };
-  m.customProgramCacheKey = () => `rugosidad-minima-${min}`;
+  m.customProgramCacheKey = () => `rugosidad-minima-${min}-${k.toFixed(4)}`;
   return m;
 }
 
@@ -378,7 +439,8 @@ function volumen(pts: Pt[], alto: number, mat: THREE.Material | THREE.Material[]
 }
 
 function caja(w: number, h: number, d: number, mat: THREE.Material, x = 0, y = 0, z = 0) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  // UV en metros: la veta, el revoque o la tela no se estiran con el tamaño de la pieza.
+  const m = new THREE.Mesh(uvMetros(new THREE.BoxGeometry(w, h, d)), mat);
   m.position.set(x, y + h / 2, z);
   m.castShadow = true;
   m.receiveShadow = true;
@@ -386,12 +448,57 @@ function caja(w: number, h: number, d: number, mat: THREE.Material, x = 0, y = 0
 }
 
 function cilindro(r: number, h: number, mat: THREE.Material, x = 0, y = 0, z = 0, lados = 16, r2 = r) {
-  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r2, h, lados), mat);
+  const m = new THREE.Mesh(uvMetros(new THREE.CylinderGeometry(r, r2, h, lados)), mat);
   m.position.set(x, y + h / 2, z);
   m.castShadow = true;
   m.receiveShadow = true;
   return m;
 }
+
+/** Una geometría ya armada (con canto redondeado, torneada…) con UV en metros. */
+function malla(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(uvMetros(geo), mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+const materialesFijos = new Map<string, THREE.Material>();
+/** Un material simple que se arma una sola vez (no se libera al rearmar). */
+function fijo(clave: string, crear: () => THREE.Material) {
+  let m = materialesFijos.get(clave);
+  if (!m) {
+    m = crear();
+    m.userData.compartido = true;
+    materialesFijos.set(clave, m);
+  }
+  return m;
+}
+/** Cera de vela: mate, con un poco de brillo rasante (la cera deja pasar la luz). */
+const cera = () => fijo("cera", () => new THREE.MeshPhysicalMaterial({ color: "#f3ead9", roughness: 0.55, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color("#fff6e6") }));
+/** Aluminio de truss y bordes de pista: sin cepillado (en caños finos y lejanos, titila). */
+const aluminio = () => fijo("aluminio", () => new THREE.MeshPhysicalMaterial({ color: "#c4c8cc", metalness: 0.9, roughness: 0.38 }));
+/** Hierro negro pintado (postes, faroles, cables): satinado. */
+const hierroNegro = () => fijo("hierro-negro", () => new THREE.MeshPhysicalMaterial({ color: "#1f1d1b", metalness: 0.5, roughness: 0.55 }));
+/**
+ * Revoque de pared: el relieve y la rugosidad de la foto real (Poly Haven), en blanco cálido parejo
+ * (la foto trae manchas grises que en una pared de salón se ven sucias) con una variación grande y suave.
+ */
+function revoque(color = "#f3eee6") {
+  const real = texturaReal("pared");
+  return fijo(`revoque:${color}:${!!real}`, () =>
+    real
+      ? conRugosidadMinima(new THREE.MeshStandardMaterial({ color, normalMap: real.normal, normalScale: new THREE.Vector2(0.8, 0.8), roughnessMap: real.rugosidad, roughness: 1.1 }), 0.7, real.metros * 0.6)
+      : new THREE.MeshStandardMaterial({ color, roughness: 0.92 }),
+  );
+}
+/** Lona tensada (vela de galería, carpa): se ve de los dos lados. */
+const lonaDoble = () => fijo("lona-doble", () => new THREE.MeshPhysicalMaterial({ color: "#f7f5ef", roughness: 0.9, sheen: 0.4, sheenColor: new THREE.Color("#ffffff"), side: THREE.DoubleSide }));
+/** Terracota de maceta. */
+const terracota = () => fijo("terracota", () => new THREE.MeshStandardMaterial({ color: "#b07a5c", roughness: 0.92 }));
+/** Corteza: mate y oscura. */
+const corteza = () => fijo("corteza", () => new THREE.MeshStandardMaterial({ color: "#6f5641", roughness: 0.95 }));
 
 /* ── Lo que se repite: instanciado ─────────────────────────────── */
 
@@ -451,75 +558,6 @@ function en(base: THREE.Matrix4, x: number, y: number, z: number, giro = 0, esca
   return base.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(Y, giro), s));
 }
 
-/** Une varias cajas y cilindros en una sola geometría (para instanciar una silla entera). */
-function unir(partes: THREE.BufferGeometry[]) {
-  const limpias = partes.map((p) => (p.index ? p.toNonIndexed() : p));
-  for (const p of limpias) for (const k of Object.keys(p.attributes)) if (k !== "position" && k !== "normal") p.deleteAttribute(k);
-  const g = mergeGeometries(limpias)!;
-  partes.forEach((p) => p.dispose());
-  return g;
-}
-const bx = (w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, rz = 0) => {
-  const g = new THREE.BoxGeometry(w, h, d);
-  if (rx) g.rotateX(rx);
-  if (rz) g.rotateZ(rz);
-  g.translate(x, y, z);
-  return g;
-};
-const cy = (r: number, h: number, x: number, y: number, z: number, lados = 8, r2 = r) => {
-  const g = new THREE.CylinderGeometry(r, r2, h, lados);
-  g.translate(x, y + h / 2, z);
-  return g;
-};
-
-/* ── Sillas ─────────────────────────────────────────────────────── */
-
-/** Una silla entera, con el respaldo hacia +z (afuera de la mesa). */
-function geometriaSilla(estilo: string): THREE.BufferGeometry {
-  const patas = (r: number, alto: number, sep: number) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => cy(r, alto, sx * sep, 0, sz * sep, 6)));
-  switch (estilo) {
-    case "crossback":
-      return unir([
-        bx(0.42, 0.04, 0.42, 0, 0.45, 0),
-        ...patas(0.018, 0.45, 0.18),
-        bx(0.035, 0.5, 0.035, -0.18, 0.47, 0.19),
-        bx(0.035, 0.5, 0.035, 0.18, 0.47, 0.19),
-        bx(0.4, 0.05, 0.03, 0, 0.92, 0.19),
-        bx(0.48, 0.025, 0.02, 0, 0.7, 0.19, 0, 0.75),
-        bx(0.48, 0.025, 0.02, 0, 0.7, 0.19, 0, -0.75),
-      ]);
-    case "ghost":
-      return unir([bx(0.42, 0.03, 0.42, 0, 0.45, 0), ...patas(0.02, 0.45, 0.18), bx(0.42, 0.48, 0.03, 0, 0.47, 0.2, -0.12)]);
-    case "plegable":
-      return unir([
-        bx(0.42, 0.035, 0.4, 0, 0.45, 0),
-        bx(0.025, 0.85, 0.025, -0.19, 0, 0.17, 0.1),
-        bx(0.025, 0.85, 0.025, 0.19, 0, 0.17, 0.1),
-        bx(0.025, 0.47, 0.025, -0.19, 0, -0.16, -0.18),
-        bx(0.025, 0.47, 0.025, 0.19, 0, -0.16, -0.18),
-        bx(0.4, 0.2, 0.025, 0, 0.66, 0.2),
-      ]);
-    default: {
-      // Tiffany: patas finas, respaldo de varillas y un arco arriba.
-      const varillas = [-0.12, -0.04, 0.04, 0.12].map((x) => cy(0.01, 0.42, x, 0.48, 0.19, 5));
-      return unir([cy(0.21, 0.04, 0, 0.44, 0, 12), ...patas(0.015, 0.45, 0.16), cy(0.014, 0.5, -0.17, 0.45, 0.18, 5), cy(0.014, 0.5, 0.17, 0.45, 0.18, 5), bx(0.36, 0.04, 0.03, 0, 0.92, 0.19), ...varillas]);
-    }
-  }
-}
-
-function materialSilla(estilo: string) {
-  switch (estilo) {
-    case "crossback":
-      return mate("#8b6a4c", { roughness: 0.6 });
-    case "ghost":
-      return new THREE.MeshPhysicalMaterial({ color: "#e9f1f4", roughness: 0.05, metalness: 0, transparent: true, opacity: 0.38, clearcoat: 1, depthWrite: false });
-    case "plegable":
-      return mate("#f3f1ec", { roughness: 0.5 });
-    default:
-      return mate("#c8a467", { roughness: 0.32, metalness: 0.65 });
-  }
-}
-
 /** Hacia dónde mira una silla de mesa recta: al punto más cercano del tablero. */
 function haciaMesa(e: Elemento, x: number, y: number) {
   if (e.clase === "redonda") return Math.atan2(-y, -x);
@@ -539,24 +577,26 @@ const PALETAS: Record<string, string[]> = {
   silvestres: ["#e68f9c", "#f2d264", "#9db0e0", "#fbf8f1", "#d98e5b"],
 };
 
-/** Una mata de flores sobre un punto: cabezas de colores y hojas. */
+/** Una mata de flores sobre un punto: cabezas torneadas (pétalos) y hojas de verdad. */
 function flor(lote: Lote, base: THREE.Matrix4, x: number, y: number, z: number, variante: string, k: number, escala = 1) {
   const paleta = PALETAS[variante] ?? PALETAS.rosas;
   const col = paleta[k % paleta.length];
-  const verde = () => [new THREE.IcosahedronGeometry(0.09, 0), mate("#5f7a48", { flatShading: true })] as [THREE.BufferGeometry, THREE.Material];
-  lote.sumar("hoja", verde, en(base, x, y, z, k, [escala * 1.3, escala * 0.8, escala * 1.3]));
+  // Tres hojas abiertas alrededor, levantadas un poco.
+  for (let h = 0; h < 3; h++) lote.sumar("hoja", () => [hojaGeo(), materialHoja()], en(base, x, y + 0.02 * escala, z, k * 1.7 + h * 2.09, escala * 1.15).multiply(new THREE.Matrix4().makeRotationX(0.35)));
   if (variante === "lavanda") {
-    lote.sumar(`lav-${col}`, () => [new THREE.ConeGeometry(0.025, 0.22, 5).translate(0, 0.11, 0), mate(col, { flatShading: true })], en(base, x, y + 0.06, z, k, escala));
+    lote.sumar(`lav-${col}`, () => [new THREE.ConeGeometry(0.02, 0.22, 10).translate(0, 0.11, 0), petalo(col)], en(base, x, y + 0.06, z, k, escala));
     return;
   }
   if (variante === "girasoles") {
-    lote.sumar("tallo", () => [new THREE.CylinderGeometry(0.008, 0.01, 0.5, 4).translate(0, 0.25, 0), mate("#5f7a48")], en(base, x, y, z, 0, escala), false);
-    lote.sumar(`gir-${col}`, () => [new THREE.CylinderGeometry(0.09, 0.09, 0.02, 10).rotateX(1.1), mate(col, { flatShading: true })], en(base, x, y + 0.5 * escala, z, k, escala));
-    lote.sumar("gir-centro", () => [new THREE.CylinderGeometry(0.04, 0.04, 0.03, 8).rotateX(1.1), mate("#5a3a1e")], en(base, x, y + 0.5 * escala + 0.01, z, k, escala));
+    lote.sumar("tallo", () => [new THREE.CylinderGeometry(0.006, 0.008, 0.5, 6).translate(0, 0.25, 0), materialHoja("#56703f")], en(base, x, y, z, 0, escala), false);
+    lote.sumar(`gir-${col}`, () => [new THREE.CylinderGeometry(0.09, 0.08, 0.015, 24).rotateX(1.1), petalo(col)], en(base, x, y + 0.5 * escala, z, k, escala));
+    lote.sumar("gir-centro", () => [new THREE.SphereGeometry(0.042, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.4, 1).rotateX(1.1), fijo("girasol-centro", () => new THREE.MeshStandardMaterial({ color: "#4a3018", roughness: 0.95 }))], en(base, x, y + 0.5 * escala + 0.008, z, k, escala));
     return;
   }
-  const r = variante === "hortensias" ? 0.11 : 0.06;
-  lote.sumar(`flor-${col}-${r}`, () => [new THREE.IcosahedronGeometry(r, variante === "hortensias" ? 1 : 0), mate(col, { flatShading: true, roughness: 0.9 })], en(base, x, y + 0.08 * escala, z, k, escala));
+  // Cada flor un poco inclinada y girada: nada de fila de fábrica.
+  const inclina = new THREE.Matrix4().makeRotationX(((k * 0.37) % 0.6) - 0.3);
+  if (variante === "hortensias") lote.sumar(`hort-${col}`, () => [hortensia(), petalo(col)], en(base, x, y + 0.08 * escala, z, k, escala).multiply(inclina));
+  else lote.sumar(`rosa-${col}`, () => [rosa(), petalo(col)], en(base, x, y + 0.035 * escala, z, k * 2.3, escala * 1.05).multiply(inclina));
 }
 
 /* ── Luces: lo que brilla ───────────────────────────────────────── */
@@ -587,7 +627,7 @@ function guirnalda(lote: Lote, raiz: THREE.Object3D, a: THREE.Vector3, b: THREE.
   const id = new THREE.Matrix4();
   for (let i = 1; i < focos; i++) {
     const p = curva.getPoint(i / focos);
-    lote.sumar("foquito", () => [new THREE.SphereGeometry(0.035, 6, 4), brillo("#ffd08a", 1.6)], en(id, p.x, p.y - 0.04, p.z), false);
+    lote.sumar("foquito", () => [new THREE.SphereGeometry(0.035, 12, 8), brillo("#ffd08a", 1.6)], en(id, p.x, p.y - 0.04, p.z), false);
   }
 }
 
@@ -627,7 +667,8 @@ export function armarEscena(salon: Salon, op: Opciones): Escena {
   const carpa = techo === "carpa";
 
   /* Suelo: el terreno con pasto y, más allá, campo que se pierde en la niebla. */
-  const lejos = lamina([[t.x0 - 150, t.y0 - 150], [t.x1 + 150, t.y0 - 150], [t.x1 + 150, t.y1 + 150], [t.x0 - 150, t.y1 + 150]], materialPiso("afuera"), -0.02);
+  // Con un hueco donde está el terreno: dos pisos encimados titilan de lejos.
+  const lejos = lamina([[t.x0 - 150, t.y0 - 150], [t.x1 + 150, t.y0 - 150], [t.x1 + 150, t.y1 + 150], [t.x0 - 150, t.y1 + 150]], materialPiso("afuera"), -0.02, [[[t.x0, t.y0], [t.x0, t.y1], [t.x1, t.y1], [t.x1, t.y0]]]);
   grupo.add(lejos);
   const lote0 = lamina([[t.x0, t.y0], [t.x1, t.y0], [t.x1, t.y1], [t.x0, t.y1]], materialPiso("pasto"), 0);
   grupo.add(lote0);
@@ -636,69 +677,86 @@ export function armarEscena(salon: Salon, op: Opciones): Escena {
   const losa = volumen(contorno, SALON_Y, [materialPiso(salon.piso ?? "porcelanato"), mate("#d9d4cb")]);
   grupo.add(losa);
 
-  /* Paredes: altas, con ventanales o de lona; en "al aire libre", un borde bajo. */
-  const muro = mate("#f3efe8", { roughness: 0.9 });
-  const zocalo = mate("#d8d1c4");
+  /* Paredes: altas, con ventanales o de lona; en "al aire libre", un borde bajo.
+     Van del contorno hacia afuera (lo que se apoya contra la pared no la atraviesa) y
+     arrancan del terreno (por fuera no flotan). Las esquinas cierran sin encimarse:
+     dos caras en el mismo lugar titilan. */
+  const muro = revoque();
+  const zocalo = pintura("#e6dfd3", "satinada");
   const vidrio = new THREE.MeshPhysicalMaterial({ color: "#cfe3ea", roughness: 0.04, metalness: 0, transparent: true, opacity: 0.22, depthWrite: false });
-  const marco = mate("#2f2d2b", { roughness: 0.4, metalness: 0.5 });
-  const lona = mate("#fbfaf6", { roughness: 1, transparent: true, opacity: 0.88, side: THREE.DoubleSide });
-  const revoque = texturaReal("pared");
-  /** Revoque real, con la textura repetida a escala de cada pared. */
-  const muroDe = (L: number) => {
-    if (!revoque) return muro;
-    const rep = (t: THREE.Texture) => {
-      const c = t.clone();
-      c.userData = {};
-      c.repeat.set(L / revoque.metros, ALTO_PARED / revoque.metros);
-      return c;
-    };
-    return new THREE.MeshStandardMaterial({ map: rep(revoque.map), normalMap: rep(revoque.normal), normalScale: new THREE.Vector2(0.5, 0.5), color: "#f7f3ec", roughness: 0.95 });
+  const marco = metal("negro");
+  const lona = tela("#fbfaf6");
+  const piezas = paredesConPuertas(salon);
+  const iguales = (p: Pt, q: Pt) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-3;
+  /** Esquina en la punta b de una pared: +1 si es saliente (se alarga), −1 si es entrante (se acorta), 0 si no hay. */
+  const esquina = (p: (typeof piezas)[number], punta: "a" | "b") => {
+    const q = piezas.find((o) => o !== p && (punta === "b" ? iguales(p.b, o.a) : iguales(p.a, o.b)));
+    if (!q) return 0;
+    const [sig, ant] = punta === "b" ? [q, p] : [p, q];
+    const d = ((sig.b[0] - sig.a[0]) / sig.largo) * ant.nx + ((sig.b[1] - sig.a[1]) / sig.largo) * ant.ny;
+    return d < -0.5 ? 1 : d > 0.5 ? -1 : 0;
   };
-  for (const p of paredesConPuertas(salon)) {
+  /** De qué lado (z de la pieza) queda afuera, para una pieza girada `giro` con la normal (nx, ny). */
+  const ladoAfuera = (giro: number, nx: number, ny: number) => (Math.sin(giro) * nx + Math.cos(giro) * ny >= 0 ? 1 : -1);
+  for (const p of piezas) {
     const g = new THREE.Group();
     const mx = (p.a[0] + p.b[0]) / 2;
     const mz = (p.a[1] + p.b[1]) / 2;
-    g.position.set(mx, SALON_Y, mz);
+    g.position.set(mx, 0, mz);
     g.rotation.y = -Math.atan2(p.b[1] - p.a[1], p.b[0] - p.a[0]);
+    const s = ladoAfuera(g.rotation.y, p.nx, p.ny);
     const L = p.largo;
+    // La pared que llega a una esquina saliente la cierra entera; en una entrante, se corta antes.
+    const extB = esquina(p, "b") * PARED;
+    const largo = L + extB;
+    const cx = extB / 2;
+    const zc = s * (PARED / 2);
+    const altoTotal = ALTO_PARED + SALON_Y;
     if (abierto) {
-      g.add(caja(L, 0.25, 0.2, zocalo));
+      g.add(caja(largo, 0.25 + SALON_Y, PARED - 0.02, zocalo, cx, 0, s * (PARED / 2 - 0.01)));
     } else if (carpa) {
-      g.add(caja(L, ALTO_PARED - 0.4, 0.03, lona));
+      g.add(caja(L, ALTO_PARED - 0.4, 0.03, lona, 0, SALON_Y, s * 0.015));
     } else if (salon.ventanales) {
-      g.add(caja(L, 0.5, 0.22, muro));
-      g.add(caja(L, 0.3, 0.22, muro, 0, ALTO_PARED - 0.3));
-      const panel = caja(L, ALTO_PARED - 0.8, 0.02, vidrio, 0, 0.5);
+      g.add(caja(largo, 0.5 + SALON_Y, PARED, muro, cx, 0, zc));
+      g.add(caja(largo, 0.3, PARED, muro, cx, altoTotal - 0.3, zc));
+      const panel = caja(L, ALTO_PARED - 0.8, 0.02, vidrio, 0, SALON_Y + 0.5, zc);
       panel.castShadow = false;
       g.add(panel);
       const n = Math.max(1, Math.round(L / 1.6));
-      for (let i = 0; i <= n; i++) g.add(caja(0.06, ALTO_PARED - 0.8, 0.08, marco, -L / 2 + (L * i) / n, 0.5));
+      for (let i = 0; i <= n; i++) g.add(caja(0.06, ALTO_PARED - 0.8, 0.08, marco, Math.max(-L / 2 + 0.03, Math.min(L / 2 - 0.03, -L / 2 + (L * i) / n)), SALON_Y + 0.5, zc));
     } else {
-      g.add(caja(L, ALTO_PARED, 0.22, muroDe(L)));
-      g.add(caja(L, 0.12, 0.24, zocalo));
+      g.add(caja(largo, altoTotal, PARED, muro, cx, 0, zc));
+      // Zócalo de madera pintada, sólo del lado de adentro. En las esquinas salientes se corta
+      // donde empieza el de la otra pared (si no, se encimarían).
+      const corteA = esquina(p, "a") > 0 ? 0.016 : 0;
+      const corteB = esquina(p, "b") < 0 ? PARED + 0.016 : 0;
+      g.add(caja(L - corteA - corteB, 0.1, 0.016, zocalo, (corteA - corteB) / 2, SALON_Y, -s * 0.008));
     }
+    g.userData.bajo = ALTO_BAJA;
     grupo.add(g);
     paredes.push({ obj: g, nx: p.nx, nz: p.ny, x: mx, z: mz });
   }
 
-  /* Puertas: marco y dintel en cada entrada (el dintel baja con la pared). */
+  /* Puertas: marco y dintel en cada entrada (el dintel se esconde al bajar la pared). */
   for (const pu of puertasDe(salon)) {
     if (abierto) break;
     const g = new THREE.Group();
-    g.position.set(pu.x, SALON_Y, pu.y);
+    g.position.set(pu.x, 0, pu.y);
     if (!pu.horizontal) g.rotation.y = Math.PI / 2;
     const v = varianteDe(salon.elementos.find((x) => x.id === pu.id) ?? { clase: "entrada" });
     const conPuerta = v !== "abierta";
-    // La pared baja hasta el alto de la puerta (cada diseño tiene el suyo).
-    const alto = conPuerta ? altoPuerta(v) - SALON_Y : 2.5;
-    if (!conPuerta) {
-      g.add(caja(0.12, alto, 0.26, marco, -pu.ancho / 2, 0));
-      g.add(caja(0.12, alto, 0.26, marco, pu.ancho / 2, 0));
-    }
-    if (!carpa) g.add(caja(pu.ancho + (conPuerta ? 0 : 0.24), ALTO_PARED - alto, 0.22, muroDe(pu.ancho), 0, alto));
-    grupo.add(g);
-    // La puerta mira hacia donde mire la pared más cercana.
+    // La pared más cercana dice de qué lado queda afuera.
     const pared = paredes.reduce((m, q) => (Math.hypot(q.x - pu.x, q.z - pu.y) < Math.hypot(m.x - pu.x, m.z - pu.y) ? q : m), paredes[0]);
+    const s = pared ? ladoAfuera(g.rotation.y, pared.nx, pared.nz) : 1;
+    // La pared baja hasta el alto de la puerta (cada diseño tiene el suyo).
+    const alto = conPuerta ? altoPuerta(v) : 2.5 + SALON_Y;
+    if (!conPuerta) {
+      g.add(caja(0.12, alto, PARED + 0.04, marco, -pu.ancho / 2, 0, s * (PARED / 2)));
+      g.add(caja(0.12, alto, PARED + 0.04, marco, pu.ancho / 2, 0, s * (PARED / 2)));
+    }
+    if (!carpa) g.add(caja(pu.ancho + (conPuerta ? 0 : 0.24), ALTO_PARED + SALON_Y - alto, PARED, muro, 0, alto, s * (PARED / 2)));
+    g.userData.dintel = true;
+    grupo.add(g);
     if (pared) paredes.push({ obj: g, nx: pared.nx, nz: pared.nz, x: pu.x, z: pu.y });
   }
 
@@ -739,7 +797,7 @@ export function armarEscena(salon: Salon, op: Opciones): Escena {
 
   /* Luces del salón. */
   const luces = salon.luces ?? "calidas";
-  const cable = mate("#2b2823");
+  const cable = hierroNegro();
   const altoLuz = SALON_Y + ALTO_PARED - 0.35;
   if (luces === "guirnaldas") {
     const corto = salon.ancho < salon.largo;
@@ -772,8 +830,8 @@ export function armarEscena(salon: Salon, op: Opciones): Escena {
     for (let x = 3; x < salon.ancho; x += 6) {
       for (let z = 3; z < salon.largo; z += 6) {
         if (!dentro([x, z], contorno)) continue;
-        lote.sumar("arana-aro", () => [new THREE.TorusGeometry(0.45, 0.025, 6, 20).rotateX(Math.PI / 2), mate("#c8a467", { metalness: 0.7, roughness: 0.3 })], en(id, x, altoLuz - 0.5, z));
-        lote.sumar("arana-cadena", () => [new THREE.CylinderGeometry(0.01, 0.01, 0.8, 4), mate("#c8a467", { metalness: 0.7, roughness: 0.3 })], en(id, x, altoLuz - 0.1, z), false);
+        lote.sumar("arana-aro", () => [new THREE.TorusGeometry(0.45, 0.02, 8, 48).rotateX(Math.PI / 2), doradoSilla()], en(id, x, altoLuz - 0.5, z));
+        lote.sumar("arana-cadena", () => [new THREE.CylinderGeometry(0.008, 0.008, 0.8, 6), doradoSilla()], en(id, x, altoLuz - 0.1, z), false);
         for (let i = 0; i < 10; i++) {
           const a = (i / 10) * Math.PI * 2;
           lote.sumar("arana-cristal", () => [new THREE.OctahedronGeometry(0.05), brillo("#fff1d6", 1.2)], en(id, x + Math.cos(a) * 0.45, altoLuz - 0.62, z + Math.sin(a) * 0.45, a, [1, 1.8, 1]), false);
@@ -782,7 +840,8 @@ export function armarEscena(salon: Salon, op: Opciones): Escena {
     }
   }
   // Puntos de luz del salón (la vista prende algunos de noche).
-  for (let x = 3; x < salon.ancho; x += 6) for (let z = 3; z < salon.largo; z += 6) if (dentro([x, z], contorno)) focos.push({ x, y: altoLuz - 0.4, z, peso: luces === "velas" ? 0.6 : 1 });
+  // A la altura del techo: una luz a 1,8 m del mantel blanco lo quema (y el bloom lo hace manchón).
+  for (let x = 3; x < salon.ancho; x += 6) for (let z = 3; z < salon.largo; z += 6) if (dentro([x, z], contorno)) focos.push({ x, y: SALON_Y + ALTO_PARED - 0.15, z, peso: luces === "velas" ? 0.6 : 1 });
 
   /* Cada pieza en su lugar, con una caja invisible para poder tocarla. */
   const puertas = new Map<string, Puerta>();
@@ -791,9 +850,10 @@ export function armarEscena(salon: Salon, op: Opciones): Escena {
   const alturas = new Map<string, number>();
   const invisible = new THREE.MeshBasicMaterial({ visible: false });
   for (const e of salon.elementos) {
-    const y0 = ladoDe(e, salon, contorno) === "adentro" ? SALON_Y : 0;
+    // Apoyada en el piso, o arriba de la pista, el escenario o la alfombra si está encima (nada se atraviesa).
+    const y0 = (ladoDe(e, salon, contorno) === "adentro" ? SALON_Y : 0) + apoyo(e, salon);
     alturas.set(e.id, y0);
-    armarPieza(ctx, grupo, e);
+    armarPieza(ctx, grupo, e, y0);
     const c = ocupa(e);
     const alto = e.tipo === "zona" ? 0.08 : e.tipo === "mesa" ? 1 : e.clase === "columna" ? ALTO_PARED : e.tipo === "deco" ? 1.6 : 1.1;
     const m = new THREE.Mesh(new THREE.BoxGeometry(c.x1 - c.x0, alto, c.y1 - c.y0), invisible);
@@ -814,6 +874,22 @@ export function armarEscena(salon: Salon, op: Opciones): Escena {
     });
   };
   return { grupo, paredes, techo: objTecho, focos, caja: { x0: t.x0, z0: t.y0, x1: t.x1, z1: t.y1 }, golpes, ocultar, alturas, puertas };
+}
+
+/** Lo que se pisa: si una pieza queda encima, se apoya arriba (a esta altura). */
+const PLATAFORMA: Partial<Record<Clase, number>> = { pista: 0.05, escenario: 0.6, alfombra: 0.015 };
+
+/** A qué altura sobre el piso queda una pieza que cae encima de una pista, un escenario o una alfombra. */
+function apoyo(e: Elemento, salon: Salon) {
+  if (e.tipo === "zona" || e.clase === "entrada" || e.clase === "pista" || e.clase === "escenario") return 0;
+  let h = 0;
+  for (const o of salon.elementos) {
+    const alto = PLATAFORMA[o.clase];
+    if (o.id === e.id || alto === undefined || alto <= h || (e.clase === "alfombra" && o.clase === "alfombra")) continue;
+    const c = ocupa(o);
+    if (e.x > c.x0 && e.x < c.x1 && e.y > c.y0 && e.y < c.y1) h = alto;
+  }
+  return h;
 }
 
 /**
@@ -837,7 +913,7 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
   const cojin = () => [new THREE.BoxGeometry(0.38, 0.04, 0.36), mate(marca, { roughness: 0.9 })] as [THREE.BufferGeometry, THREE.Material];
   const estilo = salon.sillas ?? "tiffany";
   const centros = salon.centros ?? "bajos";
-  const cable = mate("#2b2823");
+  const cable = hierroNegro();
   const adentro = ladoDe(e, salon, contorno) === "adentro";
   const y0 = y0Forzado ?? (adentro ? SALON_Y : 0);
   const giro = e.giro ? -Math.PI / 2 : 0;
@@ -859,36 +935,44 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
       // Mesa de madera real, al diámetro y la altura de esta mesa.
       lote.sumarModelo("mesa-redonda-madera", en(base, 0, 0, 0, 0, [w / mesaMadera.tam.x, alto / mesaMadera.tam.y, w / mesaMadera.tam.z]));
     } else if (manteles === "madera") {
-      const tabla = materialPiso("madera", { roughness: 0.6 });
-      const pata = mate("#5b4433", { roughness: 0.6 });
-      if (e.clase === "redonda") g.add(cilindro(w / 2, 0.05, tabla, 0, alto - 0.05, 0, 32));
-      else g.add(caja(w, 0.05, d, tabla, 0, alto - 0.05));
+      // Tapa de roble barnizado y patas de nogal, con canto redondeado.
+      const tabla = maderaReal("roble");
+      const pata = maderaReal("nogal");
+      if (e.clase === "redonda") g.add(cilindro(w / 2, 0.04, tabla, 0, alto - 0.04, 0, 48));
+      else g.add(malla(new RoundedBoxGeometry(w, 0.04, d, 2, 0.008), tabla, 0, alto - 0.02, 0));
       const px = e.clase === "redonda" ? w * 0.3 : w / 2 - 0.08;
       const pz = e.clase === "redonda" ? w * 0.3 : d / 2 - 0.08;
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(caja(0.06, alto - 0.05, 0.06, pata, sx * px, 0, sz * pz));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(malla(new RoundedBoxGeometry(0.06, alto - 0.04, 0.06, 2, 0.006), pata, sx * px, (alto - 0.04) / 2, sz * pz));
     } else {
-      // Mantel hasta el piso: blanco liso o de lino real.
-      const mantel = manteles === "lino" ? materialPiso("mantel", { color: "#f1ebe0", roughness: 1 }, { soloRelieve: true }) : mate("#fbfaf6", { roughness: 0.95 });
-      if (e.clase === "redonda") {
-        g.add(cilindro(w / 2, 0.03, mantel, 0, alto - 0.03, 0, 32));
-        g.add(cilindro(w / 2 + 0.02, alto - 0.03, mantel, 0, 0, 0, 32, w / 2 + 0.08));
-      } else {
-        g.add(caja(w, 0.03, d, mantel, 0, alto - 0.03));
-        g.add(caja(w - 0.02, alto - 0.03, d - 0.02, mantel));
-      }
+      // Mantel hasta el piso, de tela de verdad (tejido real), con pliegues que se abren hacia abajo.
+      const mat = tela(manteles === "lino" ? "#e4d9c6" : "#efebe4");
+      const geo = e.clase === "redonda" ? mantelRedondo(w / 2, alto) : mantelRecto(w, d, alto);
+      lote.sumar(`mantel:${geo.uuid}:${mat.uuid}`, () => [geo, mat], en(base, 0, 0, 0));
     }
     const n = op.ocupacion?.get(e.id) ?? 0;
+    const real = MODELO_SILLA[estilo];
     sillas(e).forEach(([x, z], i) => {
       const ang = haciaMesa(e, x, z);
       const rot = -ang - Math.PI / 2;
-      const real = MODELO_SILLA[estilo];
-      if (!(real && lote.sumarModelo(real, en(base, x, 0, z, rot)))) lote.sumar(`silla-${estilo}`, () => [geometriaSilla(estilo), materialSilla(estilo)], en(base, x, 0, z, rot));
-      if (i < n) lote.sumar("cojin", cojin, en(base, x, 0.47, z, rot));
-      // Plato y copa delante de cada silla, sobre el mantel.
-      const px = x + Math.cos(ang) * 0.32;
-      const pz = z + Math.sin(ang) * 0.32;
-      lote.sumar("plato", () => [new THREE.CylinderGeometry(0.13, 0.11, 0.015, 16), mate("#ffffff", { roughness: 0.3 })], en(base, px, alto + 0.008, pz), false);
-      lote.sumar("copa", () => [new THREE.CylinderGeometry(0.035, 0.02, 0.16, 8), new THREE.MeshPhysicalMaterial({ color: "#eef5f7", roughness: 0.05, transparent: true, opacity: 0.45 })], en(base, px + Math.cos(ang + 1.2) * 0.17, alto + 0.08, pz + Math.sin(ang + 1.2) * 0.17), false);
+      const mx = en(base, x, 0, z, rot);
+      if (!(real && lote.sumarModelo(real, mx))) {
+        const s = silla(estilo);
+        lote.sumar(`silla-${estilo}`, () => [s.marco, materialSilla(estilo)], mx);
+        // El almohadón: crudo; en los lugares ya asignados, del color del panel.
+        if (s.cojin) lote.sumar(i < n ? "cojin-ocupado" : "cojin-libre", () => [s.cojin!, tela(i < n ? marca : "#ebe4d8")], mx);
+      } else if (i < n) lote.sumar("cojin", cojin, en(base, x, 0.47, z, rot));
+      // El cubierto delante de cada silla, sobre el mantel: bajo plato, plato, servilleta, copa, tenedor y cuchillo.
+      const px = x + Math.cos(ang) * 0.34;
+      const pz = z + Math.sin(ang) * 0.34;
+      const sobre = alto + (manteles === "madera" ? 0 : 0.002);
+      lote.sumar("bajo-plato", () => [bajoPlato(), doradoSilla()], en(base, px, sobre, pz, rot), false);
+      lote.sumar("plato", () => [plato(), porcelana()], en(base, px, sobre + 0.0045, pz, rot), false);
+      lote.sumar("servilleta", () => [servilleta(), tela("#f6f3ee")], en(base, px, sobre + 0.0105, pz, rot), false);
+      const lx = -Math.sin(ang);
+      const lz = Math.cos(ang);
+      lote.sumar("tenedor", () => [cubierto(0.19), metal("acero")], en(base, px + lx * 0.19, sobre + 0.0005, pz + lz * 0.19, rot), false);
+      lote.sumar("cuchillo", () => [cubierto(0.22), metal("acero")], en(base, px - lx * 0.19, sobre + 0.0005, pz - lz * 0.19, rot), false);
+      lote.sumar("copa", () => [copa(), cristal()], en(base, px + Math.cos(ang + 1.15) * 0.2, sobre, pz + Math.sin(ang + 1.15) * 0.2), false);
     });
     // Centro de mesa.
     if (Math.min(w, d) >= 0.85) {
@@ -897,9 +981,15 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
         e.clase === "redonda" ? [[0, 0]] : Array.from({ length: cuantos }, (_, i): [number, number] => (w >= d ? [-w / 2 + (w / cuantos) * (i + 0.5), 0] : [0, -d / 2 + (d / cuantos) * (i + 0.5)]));
       for (const [cx, cz] of puntos) {
         if (centros === "bajos") {
-          for (let k = 0; k < 7; k++) flor(lote, base, cx + Math.cos(k) * 0.1 * (k % 3), alto + 0.02, cz + Math.sin(k) * 0.1 * (k % 3), e.principal ? "blancas" : "rosas", k, 1.1);
+          // Un cuenco bajo de vidrio y una bocha de flores: al centro más alta, hacia afuera más baja.
+          lote.sumar("cuenco", () => [new THREE.LatheGeometry([[0.0005, 0], [0.07, 0], [0.11, 0.04], [0.12, 0.075], [0.115, 0.076], [0.105, 0.042], [0.066, 0.006], [0.0005, 0.006]].map(([a, b]) => new THREE.Vector2(a, b)), 28), cristal()], en(base, cx, alto + 0.002, cz), false);
+          for (let k = 0; k < 12; k++) {
+            const anillo = k < 1 ? 0 : k < 6 ? 0.075 : 0.14;
+            const a = k * 1.13;
+            flor(lote, base, cx + Math.cos(a) * anillo, alto + 0.05 + (0.14 - anillo) * 0.35, cz + Math.sin(a) * anillo, e.principal ? "blancas" : k % 4 === 3 ? "blancas" : "rosas", k, 1.05 - anillo);
+          }
         } else if (centros === "altos") {
-          lote.sumar("pie-alto", () => [new THREE.CylinderGeometry(0.015, 0.08, 0.7, 8), mate("#c8a467", { metalness: 0.7, roughness: 0.3 })], en(base, cx, alto + 0.35, cz), true);
+          lote.sumar("pie-alto", () => [new THREE.LatheGeometry([[0.0005, 0], [0.08, 0], [0.085, 0.01], [0.03, 0.05], [0.014, 0.15], [0.012, 0.62], [0.05, 0.68], [0.06, 0.7], [0.0005, 0.7]].map(([x, y]) => new THREE.Vector2(x, y)), 20).translate(0, -0.35, 0), doradoSilla()], en(base, cx, alto + 0.35, cz), true);
           for (let k = 0; k < 9; k++) flor(lote, base, cx + Math.cos(k * 0.7) * 0.16, alto + 0.68 + (k % 3) * 0.06, cz + Math.sin(k * 0.7) * 0.16, "blancas", k, 1.2);
         } else if (centros === "florero" && modelo("florero-1")) {
         lote.sumarModelo("florero-1", en(base, cx, alto, cz, 0, 0.8), false);
@@ -915,7 +1005,7 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
           for (let k = 0; k < 3; k++) {
             const hx = cx + (k - 1) * 0.12;
             const alto2 = 0.12 + k * 0.05;
-            lote.sumar(`vela-${k}`, () => [new THREE.CylinderGeometry(0.03, 0.03, alto2, 10).translate(0, alto2 / 2, 0), mate("#f6efe0")], en(base, hx, alto, cz), false);
+            lote.sumar(`vela-${k}`, () => [new THREE.CylinderGeometry(0.03, 0.03, alto2, 20).translate(0, alto2 / 2, 0), cera()], en(base, hx, alto, cz), false);
             lote.sumar("llama", () => [new THREE.ConeGeometry(0.012, 0.04, 6), brillo("#ffb85c", 2)], en(base, hx, alto + alto2 + 0.02, cz), false);
           }
           focos.push({ x: e.x, y: y0 + 1.2, z: e.y, peso: 0.35 });
@@ -926,19 +1016,29 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
   }
 
   if (e.tipo === "zona") {
-    g.add(lamina(afuera, materialPiso(pisoDeZona(e)), 0.015));
+    g.add(lamina(afuera, materialPiso(pisoDeZona(e)), 0.008));
     if (e.clase === "exterior") {
       const v = varianteDe(e);
-      if (v !== "sin") for (const a of arbolesDe(e)) if (dentro([a.x, a.y], afuera)) arbol(lote, base, a.x, a.y, v === "palmeras" ? "palmera" : v === "olivos" ? "olivo" : "copa", a.r);
+      // Un árbol no puede caer encima de otra pieza (una galería, una mesa, una pileta): ese no se planta.
+      const libre = (x: number, z: number, r: number) => {
+        const p = new THREE.Vector3(x, 0, z).applyMatrix4(base);
+        return salon.elementos.every((o) => {
+          if (o.id === e.id || (o.tipo === "zona" && o.clase === "exterior")) return true;
+          const c = ocupa(o);
+          const m = r * 0.75;
+          return p.x < c.x0 - m || p.x > c.x1 + m || p.z < c.y0 - m || p.z > c.y1 + m;
+        });
+      };
+      if (v !== "sin") for (const a of arbolesDe(e)) if (dentro([a.x, a.y], afuera) && libre(a.x, a.y, a.r)) arbol(lote, base, a.x, a.y, v === "palmeras" ? "palmera" : v === "olivos" ? "olivo" : "copa", a.r);
     } else if (e.clase === "galeria") {
-      const madera = mate("#a88462", { roughness: 0.7 });
+      const madera = maderaReal("roble", "mate");
       const h = 2.6;
       const pilares = puntosEnBorde(afuera.map(([x, y]) => [x * 0.94, y * 0.94]) as [number, number][], 3);
       for (const [x, z] of pilares) g.add(caja(0.18, h, 0.18, madera, x, 0, z));
       const tipo = e.techo ?? "pergola";
-      if (tipo === "cubierta") g.add(volumen(afuera, 0.14, mate("#8a7a6a"), h));
+      if (tipo === "cubierta") g.add(volumen(afuera, 0.14, maderaReal("nogal", "mate"), h));
       else if (tipo === "lona") {
-        const vela = new THREE.Mesh(new THREE.ShapeGeometry(figura([[-w / 2, -d / 2], [w / 2, -d / 2 + d * 0.3], [0, d / 2]])), mate("#fbfaf6", { side: THREE.DoubleSide, roughness: 1 }));
+        const vela = new THREE.Mesh(uvMetros(new THREE.ShapeGeometry(figura([[-w / 2, -d / 2], [w / 2, -d / 2 + d * 0.3], [0, d / 2]]))), lonaDoble());
         vela.rotation.x = -Math.PI / 2 + 0.08;
         vela.position.y = h - 0.1;
         vela.castShadow = true;
@@ -963,34 +1063,39 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
   switch (e.clase) {
     case "pista": {
       const v = varianteDe(e);
-      const mat = v === "led" ? materialPiso("pista-led", { emissive: marca, emissiveIntensity: 0.6 }) : materialPiso(v === "madera" ? "madera" : v === "marmol" ? "marmol" : "damero", { roughness: v === "damero" ? 0.22 : 0.4 }, { dibujada: v === "damero" });
+      // El damero: mármol blanco y negro de verdad (foto real llevada a blanco y negro).
+      const mat = v === "led" ? materialPiso("pista-led", { emissive: marca, emissiveIntensity: 0.6 }) : materialPiso(v === "madera" ? "madera" : v === "marmol" ? "marmol" : "pista", { roughness: 0.4 });
       if (v === "led") mat.userData.brillo = 0.6;
-      g.add(volumen(afuera, 0.05, [mat, mate("#3a3632")]));
+      // El borde de aluminio (la rampa de las pistas de verdad).
+      g.add(volumen(afuera, 0.05, [mat, aluminio()]));
       break;
     }
     case "escenario": {
       const alto = 0.6;
-      g.add(volumen(afuera, alto, [mate("#5d4b3d"), mate("#3e322a")]));
+      // Tarima de madera con faldón de tela negra, como las de alquiler.
+      const deck = maderaReal("nogal");
+      g.add(volumen(afuera, alto, [deck, tela("#1d1b1a")]));
       // Escalones al frente (del lado curvo o del lado +z).
-      for (let k = 0; k < 2; k++) g.add(caja(1.4, alto - (k + 1) * 0.2, 0.3, mate("#5d4b3d"), 0, 0, d / 2 + (forma === "semicirculo" ? d / 2 : 0) + 0.15 + k * 0.3));
-      for (const sx of [-1, 1]) g.add(caja(0.45, 1.1, 0.4, mate("#1e1d1c"), sx * (w / 2 - 0.4), alto, -d / 2 + 0.4));
+      for (let k = 0; k < 2; k++) g.add(malla(new RoundedBoxGeometry(1.4, alto - (k + 1) * 0.2, 0.3, 2, 0.01), deck, 0, (alto - (k + 1) * 0.2) / 2, d / 2 + (forma === "semicirculo" ? d / 2 : 0) + 0.15 + k * 0.3));
+      for (const sx of [-1, 1]) g.add(malla(new RoundedBoxGeometry(0.45, 1.1, 0.4, 2, 0.015), pintura("#1c1b1a", "satinada"), sx * (w / 2 - 0.4), alto + 0.55, -d / 2 + 0.4));
       produccion(lote, g, base, varianteDe(e), w, d, alto, marca, focos, e);
       break;
     }
     case "dj": {
-      g.add(caja(w, 1.05, d, mate("#1f1e1d", { roughness: 0.5 })));
+      g.add(malla(new RoundedBoxGeometry(w, 1.05, d, 2, 0.012), pintura("#161514", "laca"), 0, 0.525, 0));
       const frente = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.9, 0.6), brillo(`#${marca.getHexString()}`, 0.5));
       frente.position.set(0, 0.55, d / 2 + 0.005);
       g.add(frente);
-      g.add(caja(w * 0.6, 0.04, d * 0.4, mate("#3a3836"), 0, 1.05));
-      for (const sx of [-1, 1]) g.add(caja(0.5, 1.6, 0.45, mate("#141414"), sx * (w / 2 + 0.35), 0, 0));
+      g.add(malla(new RoundedBoxGeometry(w * 0.6, 0.04, d * 0.4, 2, 0.008), metal("negro"), 0, 1.07, 0));
+      for (const sx of [-1, 1]) g.add(malla(new RoundedBoxGeometry(0.5, 1.6, 0.45, 2, 0.015), pintura("#1c1b1a", "satinada"), sx * (w / 2 + 0.35), 0.8, 0));
       focos.push({ x: e.x, y: y0 + 1.5, z: e.y, peso: 0.5 });
       if (varianteDe(e) === "truss") produccion(lote, g, base, "truss", w + 1.4, d, 0, marca, focos, e);
       break;
     }
     case "barra": {
-      g.add(volumen(afuera, 1.05, mate("#6e5444", { roughness: 0.6 }), 0, hueco ? [hueco] : []));
-      g.add(volumen(afuera.map(([x, y]) => [x * 1.02, y * 1.02]), 0.05, mate("#efece6", { roughness: 0.2 }), 1.05, hueco ? [hueco.map(([x, y]) => [x * 0.98, y * 0.98])] : []));
+      // Frente de nogal barnizado y tapa de mármol real, un poco volada.
+      g.add(volumen(afuera, 1.05, maderaReal("nogal"), 0, hueco ? [hueco] : []));
+      g.add(volumen(afuera.map(([x, y]) => [x * 1.02, y * 1.02]), 0.05, materialPiso("marmol"), 1.05, hueco ? [hueco.map(([x, y]) => [x * 0.98, y * 0.98])] : []));
       // Banquetas reales del lado de los invitados y botellas de verdad atrás.
       if (forma === "rect" && modelo("banqueta-barra")) {
         const n = Math.max(1, Math.floor((w - 0.3) / 0.65));
@@ -1009,27 +1114,47 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
       break;
     }
     case "dulce": {
-      g.add(volumen(afuera, 0.78, mate("#fbfaf6", { roughness: 0.95 })));
-      [0.3, 0.23, 0.16].forEach((r, i) => g.add(cilindro(r, 0.16, mate("#f6ebe4"), 0, 0.78 + i * 0.16, 0, 20)));
+      // Mesa vestida con mantel de tela hasta el piso (con pliegues si es recta).
+      const vestido = tela("#f3eee7");
+      if (forma === "rect") lote.sumar(`mantel-dulce:${w}:${d}`, () => [mantelRecto(w, d, 0.78), vestido], en(base, 0, 0, 0));
+      else g.add(volumen(afuera, 0.78, vestido));
+      // Torta de tres pisos de fondant, con su cinta dorada.
+      const fondant = fijo("fondant", () => new THREE.MeshPhysicalMaterial({ color: "#f6eee6", roughness: 0.6, sheen: 0.35, sheenColor: new THREE.Color("#ffffff") }));
+      g.add(cilindro(0.34, 0.012, porcelana(), 0, 0.78, 0, 40));
+      [0.3, 0.23, 0.16].forEach((r, i) => {
+        g.add(cilindro(r, 0.155, fondant, 0, 0.792 + i * 0.16, 0, 40));
+        const cinta = new THREE.Mesh(new THREE.TorusGeometry(r + 0.002, 0.008, 6, 48).rotateX(Math.PI / 2), doradoSilla());
+        cinta.position.y = 0.8 + i * 0.16;
+        g.add(cinta);
+      });
       for (const sx of [-1, 1]) {
-        g.add(cilindro(0.015, 0.3, mate("#c8a467", { metalness: 0.7, roughness: 0.3 }), sx * w * 0.3, 0.78, 0, 6));
-        g.add(cilindro(0.16, 0.02, mate("#ffffff"), sx * w * 0.3, 1.08, 0, 16));
-        for (let k = 0; k < 5; k++) lote.sumar("cupcake", () => [new THREE.SphereGeometry(0.035, 8, 6), mate(["#e9a6b1", "#f2d0a4", "#c9e0c2"][k % 3])], en(base, sx * w * 0.3 + Math.cos(k * 1.26) * 0.09, 1.12, Math.sin(k * 1.26) * 0.09), false);
+        // Bandeja de pie con cupcakes.
+        g.add(malla(new THREE.LatheGeometry([[0.0005, 0], [0.07, 0], [0.075, 0.01], [0.016, 0.03], [0.012, 0.28], [0.0005, 0.3]].map(([x, y]) => new THREE.Vector2(x, y)), 20), doradoSilla(), sx * w * 0.3, 0.78, 0));
+        g.add(cilindro(0.16, 0.012, porcelana(), sx * w * 0.3, 1.08, 0, 32));
+        for (let k = 0; k < 6; k++) {
+          const cx = sx * w * 0.3 + Math.cos(k * 1.05) * 0.1;
+          const cz = Math.sin(k * 1.05) * 0.1;
+          lote.sumar("cupcake-pirotin", () => [new THREE.CylinderGeometry(0.03, 0.022, 0.035, 14).translate(0, 0.0175, 0), fijo("pirotin", () => new THREE.MeshStandardMaterial({ color: "#d9c3a1", roughness: 0.6, metalness: 0.2 }))], en(base, cx, 1.092, cz), false);
+          const glaseado = ["#efb3bf", "#f4dcc0", "#d5e6cf"][k % 3];
+          lote.sumar(`cupcake-${glaseado}`, () => [new THREE.SphereGeometry(0.033, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), petalo(glaseado)], en(base, cx, 1.125, cz), false);
+        }
       }
       break;
     }
     case "columna": {
       const r = Math.min(w, d) / 2;
       const alto = abierto ? 2.6 : ALTO_PARED;
-      g.add(forma === "rect" && Math.abs(w - d) > 0.05 ? caja(w, alto, d, mate("#efebe4")) : cilindro(r * 0.8, alto, mate("#efebe4"), 0, 0, 0, 16));
-      g.add(caja(w, 0.12, d, mate("#e1dbd1")));
-      g.add(caja(w, 0.14, d, mate("#e1dbd1"), 0, alto - 0.14));
+      const fuste = revoque("#f1ece3");
+      const moldura = pintura("#e9e2d6", "satinada");
+      g.add(forma === "rect" && Math.abs(w - d) > 0.05 ? caja(w * 0.9, alto, d * 0.9, fuste) : cilindro(r * 0.8, alto, fuste, 0, 0, 0, 32));
+      g.add(malla(new RoundedBoxGeometry(w, 0.12, d, 2, 0.012), moldura, 0, 0.06, 0));
+      g.add(malla(new RoundedBoxGeometry(w, 0.14, d, 2, 0.012), moldura, 0, alto - 0.07, 0));
       break;
     }
     case "bano":
     case "cocina": {
-      g.add(volumen(afuera, 2.4, mate(e.clase === "bano" ? "#e4e8e7" : "#e8e2d8", { roughness: 0.9 })));
-      g.add(caja(0.9, 2.05, 0.04, mate("#8b7a69"), 0, 0, d / 2 + 0.01));
+      g.add(volumen(afuera, 2.4, revoque(e.clase === "bano" ? "#e6e9e8" : "#ece6dc")));
+      g.add(malla(new RoundedBoxGeometry(0.9, 2.05, 0.04, 2, 0.006), pintura("#d8d0c4", "satinada"), 0, 1.025, d / 2 + 0.02));
       break;
     }
     case "living":
@@ -1046,30 +1171,32 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
       const v = varianteDe(e);
       const L = Math.max(w, d);
       const lado = new THREE.Vector3(0, 0, 0.8).applyMatrix4(base);
-      const puerta = armarPuerta(v, L, dentro([lado.x, lado.z], contorno) ? -1 : 1);
+      const sa = dentro([lado.x, lado.z], contorno) ? -1 : 1;
+      const puerta = armarPuerta(v, L, sa);
       if (puerta) {
+        // La pared va del contorno hacia afuera: la puerta, en el medio de su espesor.
+        puerta.grupo.position.z += sa * (PARED / 2);
         puerta.grupo.traverse((o) => (o.userData.id = e.id));
         g.add(puerta.grupo);
         // Como quedó elegida: cerrada, entreabierta o abierta (con su forma, si es telón).
         puerta.abrir(APERTURA[e.estado ?? "cerrada"] ?? 0, e.animacion ?? (puerta.cortina ? "costados" : "gala"));
         ctx.puertas.set(e.id, puerta);
       }
-      // Felpudo y dos topiarios a los lados, del lado de afuera.
-      g.add(caja(Math.max(w, d) * 0.8, 0.02, 0.6, mate("#6b5d4f", { roughness: 1 }), 0, 0, 0));
-      const prueba = new THREE.Vector3(0, 0, 0.8).applyMatrix4(base);
-      const fuera = dentro([prueba.x, prueba.z], contorno) ? -0.75 : 0.75;
-      for (const sx of [-1, 1]) arbol(lote, base, sx * (Math.max(w, d) / 2 + 0.2), fuera, "topiario", 0.35);
+      // Felpudo y dos topiarios a los lados, del lado de afuera (sobre el terreno, sin tocar la puerta).
+      const baseSuelo = base.clone().premultiply(new THREE.Matrix4().makeTranslation(0, -y0, 0));
+      g.add(caja(Math.max(w, d) * 0.8, 0.02, 0.6, tela("#4f463d", "terciopelo"), 0, -y0, sa * (PARED + 0.34)));
+      for (const sx of [-1, 1]) arbol(lote, baseSuelo, sx * (Math.max(w, d) / 2 + 0.25), sa * (PARED + 0.5), "topiario", 0.35);
       break;
     }
     case "alfombra": {
       const tono = marca.clone().lerp(new THREE.Color("#ffffff"), 0.45);
-      g.add(caja(w, 0.015, d, mate(tono, { roughness: 1 })));
+      g.add(caja(w, 0.015, d, tela(tono, "terciopelo")));
       break;
     }
     case "pileta": {
       const k = Math.max(0.5, 1 - 0.6 / Math.min(w, d));
       const agua: Pt[] = afuera.map(([x, y]) => [x * (1 - 0.6 / w), y * k]);
-      g.add(volumen(afuera, 0.1, mate("#eeebe4", { roughness: 0.8 }), 0, [agua]));
+      g.add(volumen(afuera, 0.1, materialPiso("marmol"), 0, [agua]));
       const mat = materialPiso("agua", { roughness: 0.06, metalness: 0.1 });
       const sup = lamina(agua, mat, 0.06);
       g.add(sup);
@@ -1083,29 +1210,29 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
 /* ── Árboles y plantas ──────────────────────────────────────────── */
 
 function arbol(lote: Lote, base: THREE.Matrix4, x: number, z: number, tipo: "copa" | "olivo" | "palmera" | "cipres" | "topiario" | "maceta", r: number) {
-  const tronco = () => [new THREE.CylinderGeometry(0.07, 0.11, 1, 6).translate(0, 0.5, 0), mate("#7d5e44", { flatShading: true })] as [THREE.BufferGeometry, THREE.Material];
+  const tronco = () => [new THREE.CylinderGeometry(0.06, 0.11, 1, 10).translate(0, 0.5, 0), corteza()] as [THREE.BufferGeometry, THREE.Material];
   const s = r / 0.7;
   switch (tipo) {
     case "palmera": {
-      lote.sumar("palma-tronco", () => [new THREE.CylinderGeometry(0.08, 0.13, 1, 7).translate(0, 0.5, 0), mate("#8a7258", { flatShading: true })], en(base, x, 0, z, 0, [1, 3.6 * s, 1]));
+      lote.sumar("palma-tronco", () => [new THREE.CylinderGeometry(0.08, 0.13, 1, 10).translate(0, 0.5, 0), corteza()], en(base, x, 0, z, 0, [1, 3.6 * s, 1]));
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
-        const hoja = en(base, x, 3.6 * s, z, a).multiply(new THREE.Matrix4().makeRotationX(1.0));
-        lote.sumar("palma-hoja", () => [new THREE.ConeGeometry(0.22, 1.6, 4).scale(1, 1, 0.25).translate(0, 0.8, 0), mate("#5f8248", { flatShading: true, side: THREE.DoubleSide })], hoja.multiply(new THREE.Matrix4().makeScale(s, s, s)));
+        const hojaM = en(base, x, 3.6 * s, z, a).multiply(new THREE.Matrix4().makeRotationX(1.0));
+        lote.sumar("palma-hoja", () => [new THREE.ConeGeometry(0.22, 1.6, 6).scale(1, 1, 0.22).translate(0, 0.8, 0), materialHoja("#5a7d45")], hojaM.multiply(new THREE.Matrix4().makeScale(s, s, s)));
       }
       return;
     }
     case "cipres":
-      lote.sumar("cipres", () => [new THREE.ConeGeometry(0.5, 1, 7).translate(0, 0.5, 0), mate("#3f5a3c", { flatShading: true })], en(base, x, 0, z, 0, [r, r * 6, r]));
+      lote.sumar("cipres", () => [copaArbol("#3f5a3c"), follaje("#3f5a3c")], en(base, x, r * 3, z, 0, [r * 0.55, r * 3.4, r * 0.55]));
       return;
     case "topiario":
     case "maceta":
-      lote.sumar("maceta", () => [new THREE.CylinderGeometry(0.22, 0.16, 0.4, 10).translate(0, 0.2, 0), mate("#b7876a", { roughness: 0.9 })], en(base, x, 0, z, 0, s));
+      lote.sumar("maceta", () => [new THREE.CylinderGeometry(0.22, 0.16, 0.4, 20).translate(0, 0.2, 0), terracota()], en(base, x, 0, z, 0, s));
       if (tipo === "topiario") {
-        lote.sumar("tronquito", () => [new THREE.CylinderGeometry(0.02, 0.02, 0.6, 5).translate(0, 0.3, 0), mate("#7d5e44")], en(base, x, 0.35 * s, z, 0, s), false);
-        lote.sumar("bola", () => [new THREE.IcosahedronGeometry(0.3, 1), mate("#58784a", { flatShading: true })], en(base, x, 1.1 * s, z, 0, s));
+        lote.sumar("tronquito", () => [new THREE.CylinderGeometry(0.02, 0.022, 0.6, 8).translate(0, 0.3, 0), corteza()], en(base, x, 0.35 * s, z, 0, s), false);
+        lote.sumar("bola", () => [copaArbol("#58784a"), follaje("#58784a")], en(base, x, 1.1 * s, z, 0, s * 0.3));
       } else {
-        for (let k = 0; k < 4; k++) lote.sumar("mata", () => [new THREE.IcosahedronGeometry(0.2, 0), mate("#5f8248", { flatShading: true })], en(base, x + Math.cos(k * 1.6) * 0.1 * s, 0.5 * s + (k % 2) * 0.1, z + Math.sin(k * 1.6) * 0.1 * s, k, s));
+        for (let k = 0; k < 3; k++) lote.sumar("mata", () => [copaArbol("#5f8248"), follaje("#5f8248")], en(base, x + Math.cos(k * 2.1) * 0.08 * s, 0.5 * s + (k % 2) * 0.08, z + Math.sin(k * 2.1) * 0.08 * s, k, s * 0.17));
       }
       return;
     default: {
@@ -1115,7 +1242,7 @@ function arbol(lote: Lote, base: THREE.Matrix4, x: number, z: number, tipo: "cop
       for (let k = 0; k < 4; k++) {
         const ox = Math.cos(k * 1.9) * r * 0.45;
         const oz = Math.sin(k * 1.9) * r * 0.45;
-        lote.sumar(`copa-${verde}`, () => [new THREE.IcosahedronGeometry(1, 0), mate(verde, { flatShading: true })], en(base, x + ox, (olivo ? 1.5 : 2.1) * s + (k % 2) * r * 0.35, z + oz, k, r * (k ? 0.7 : 0.9)));
+        lote.sumar(`copa-${verde}`, () => [copaArbol(verde), follaje(verde)], en(base, x + ox, (olivo ? 1.5 : 2.1) * s + (k % 2) * r * 0.35, z + oz, k, r * (k ? 0.7 : 0.9)));
       }
     }
   }
@@ -1125,7 +1252,7 @@ function arbol(lote: Lote, base: THREE.Matrix4, x: number, z: number, tipo: "cop
 
 function lucesZona(lote: Lote, g: THREE.Group, base: THREE.Matrix4, e: Elemento, borde: Pt[], focos: Foco[], cable: THREE.Material) {
   if (!e.luces || e.luces === "ninguna") return;
-  const poste = () => [new THREE.CylinderGeometry(0.04, 0.05, 1, 6).translate(0, 0.5, 0), mate("#2b2823", { roughness: 0.5 })] as [THREE.BufferGeometry, THREE.Material];
+  const poste = () => [new THREE.CylinderGeometry(0.04, 0.05, 1, 12).translate(0, 0.5, 0), hierroNegro()] as [THREE.BufferGeometry, THREE.Material];
   if (e.luces === "faroles") {
     for (const [x, z] of puntosEnBorde(borde, 3)) {
       lote.sumar("poste", poste, en(base, x, 0, z, 0, [1, 1.4, 1]));
@@ -1198,7 +1325,7 @@ function deco(lote: Lote, g: THREE.Group, base: THREE.Matrix4, e: Elemento, foco
       const ancho = m.tam.x * s;
       // El espejo apoyado sobre el travesaño de un atril, un poco hacia atrás.
       lote.sumarModelo("espejo", en(base, 0, 0.42, -0.04, 0, s).multiply(new THREE.Matrix4().makeRotationX(-0.12)));
-      const pata = mate("#6d5440", { roughness: 0.7 });
+      const pata = maderaReal("nogal");
       for (const sx of [-1, 1]) {
         const p = caja(0.045, 1.9, 0.045, pata, sx * (ancho / 2 + 0.05), 0, 0.06);
         p.rotation.x = -0.12;
@@ -1249,31 +1376,31 @@ function deco(lote: Lote, g: THREE.Group, base: THREE.Matrix4, e: Elemento, foco
       arbol(lote, base, 0, 0, v === "palmera" ? "palmera" : v === "cipres" ? "cipres" : v === "topiario" ? "topiario" : v === "maceta" ? "maceta" : "olivo", r * (v === "palmera" ? 1.2 : 1));
       return;
     case "luz": {
-      const negro = mate("#262321", { roughness: 0.45, metalness: 0.4 });
+      const negro = hierroNegro();
       if (v === "velas") {
         for (let k = 0; k < 5; k++) {
           const alto = 0.15 + (k % 3) * 0.12;
           const x = Math.cos(k * 1.26) * r * 0.5;
           const z = Math.sin(k * 1.26) * r * 0.5;
-          lote.sumar(`velapiso-${k % 3}`, () => [new THREE.CylinderGeometry(0.05, 0.05, alto, 10).translate(0, alto / 2, 0), mate("#f6efe0")], en(base, x, 0, z), false);
+          lote.sumar(`velapiso-${k % 3}`, () => [new THREE.CylinderGeometry(0.05, 0.05, alto, 20).translate(0, alto / 2, 0), cera()], en(base, x, 0, z), false);
           lote.sumar("llama", () => [new THREE.ConeGeometry(0.012, 0.04, 6), brillo("#ffb85c", 2)], en(base, x, alto + 0.02, z), false);
         }
       } else if (v === "antorcha") {
-        g.add(cilindro(0.03, 1.6, mate("#9b7d55"), 0, 0, 0, 6));
+        g.add(cilindro(0.03, 1.6, maderaReal("nogal", "mate"), 0, 0, 0, 10));
         const llama = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.22, 7), brillo("#ff9a3c", 2.4));
         llama.position.y = 1.72;
         g.add(llama);
       } else if (v === "candelabro") {
-        g.add(cilindro(0.02, 1.3, mate("#c8a467", { metalness: 0.7, roughness: 0.3 }), 0, 0, 0, 6));
+        g.add(cilindro(0.02, 1.3, doradoSilla(), 0, 0, 0, 12));
         for (let k = 0; k < 5; k++) {
           const a = (k / 5) * Math.PI * 2;
           const x = Math.cos(a) * 0.18;
           const z = Math.sin(a) * 0.18;
-          lote.sumar("vela-cand", () => [new THREE.CylinderGeometry(0.02, 0.02, 0.16, 8).translate(0, 0.08, 0), mate("#f6efe0")], en(base, x, 1.3, z), false);
+          lote.sumar("vela-cand", () => [new THREE.CylinderGeometry(0.02, 0.02, 0.16, 14).translate(0, 0.08, 0), cera()], en(base, x, 1.3, z), false);
           lote.sumar("llama", () => [new THREE.ConeGeometry(0.012, 0.04, 6), brillo("#ffb85c", 2)], en(base, x, 1.48, z), false);
         }
       } else {
-        g.add(cilindro(0.04, 2.1, negro, 0, 0, 0, 8));
+        g.add(cilindro(0.04, 2.1, negro, 0, 0, 0, 14));
         const farol = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 0.24), brillo("#ffd08a", 1.5));
         farol.position.y = 2.25;
         g.add(farol);
@@ -1283,10 +1410,10 @@ function deco(lote: Lote, g: THREE.Group, base: THREE.Matrix4, e: Elemento, foco
       return;
     }
     case "arco": {
-      const madera = mate("#a88462", { roughness: 0.7 });
+      const madera = maderaReal("roble", "mate");
       const alto = 2.4;
       if (v === "circular") {
-        const aro = new THREE.Mesh(new THREE.TorusGeometry(w / 2, 0.04, 8, 40), mate("#c8a467", { metalness: 0.7, roughness: 0.3 }));
+        const aro = new THREE.Mesh(new THREE.TorusGeometry(w / 2, 0.035, 10, 64), doradoSilla());
         aro.position.y = w / 2 + 0.05;
         aro.castShadow = true;
         g.add(aro);
@@ -1298,11 +1425,15 @@ function deco(lote: Lote, g: THREE.Group, base: THREE.Matrix4, e: Elemento, foco
         for (const sx of [-1, 1]) g.add(caja(0.12, alto, 0.12, madera, sx * (w / 2 - 0.06), 0, 0));
         if (v === "madera") {
           g.add(caja(w + 0.3, 0.12, 0.14, madera, 0, alto));
-          const tela = new THREE.Mesh(new THREE.PlaneGeometry(0.8, alto * 0.9), mate("#fbfaf6", { side: THREE.DoubleSide, transparent: true, opacity: 0.8 }));
-          tela.position.set(-w / 2 + 0.45, alto * 0.55, 0.08);
-          g.add(tela);
+          const gasa = new THREE.Mesh(new THREE.PlaneGeometry(0.8, alto * 0.9, 12, 1), fijo("gasa", () => new THREE.MeshPhysicalMaterial({ color: "#fbfaf6", roughness: 0.9, sheen: 0.6, sheenColor: new THREE.Color("#ffffff"), side: THREE.DoubleSide, transparent: true, opacity: 0.72, depthWrite: false })));
+          // Pliegues de la gasa colgada.
+          const pg = gasa.geometry.getAttribute("position");
+          for (let i = 0; i < pg.count; i++) pg.setZ(i, Math.sin(pg.getX(i) * 22) * 0.025);
+          gasa.geometry.computeVertexNormals();
+          gasa.position.set(-w / 2 + 0.45, alto * 0.55, 0.1);
+          g.add(gasa);
         } else {
-          const arco = new THREE.Mesh(new THREE.TorusGeometry(w / 2 - 0.06, 0.06, 6, 24, Math.PI), madera);
+          const arco = new THREE.Mesh(uvMetros(new THREE.TorusGeometry(w / 2 - 0.06, 0.06, 10, 48, Math.PI)), madera);
           arco.position.y = alto;
           arco.castShadow = true;
           g.add(arco);
@@ -1322,7 +1453,7 @@ function deco(lote: Lote, g: THREE.Group, base: THREE.Matrix4, e: Elemento, foco
 /** Los estilos de silla que son modelos reales. Los demás se dibujan por código. */
 const MODELO_SILLA: Record<string, string> = { plegable: "silla-plegable", comedor: "silla-comedor", blanca: "silla-pintada", vintage: "silla-pintada-2", luis: "silla-tapizada" };
 
-const metalTruss = () => mate("#c9ccd1", { metalness: 0.8, roughness: 0.35 });
+const metalTruss = () => aluminio();
 
 /** Un caño de `a` a `b` (en coordenadas de la pieza), instanciado. */
 function cano(lote: Lote, base: THREE.Matrix4, clave: string, radio: number, a: THREE.Vector3, b: THREE.Vector3) {
@@ -1330,7 +1461,7 @@ function cano(lote: Lote, base: THREE.Matrix4, clave: string, radio: number, a: 
   const largo = dir.length();
   if (largo < 1e-4) return;
   const q = new THREE.Quaternion().setFromUnitVectors(Y, dir.normalize());
-  lote.sumar(clave, () => [new THREE.CylinderGeometry(radio, radio, 1, 6).translate(0, 0.5, 0), metalTruss()], base.clone().multiply(new THREE.Matrix4().compose(a, q, new THREE.Vector3(1, largo, 1))));
+  lote.sumar(clave, () => [new THREE.CylinderGeometry(radio, radio, 1, 8).translate(0, 0.5, 0), metalTruss()], base.clone().multiply(new THREE.Matrix4().compose(a, q, new THREE.Vector3(1, largo, 1))));
 }
 
 /** Truss cuadrado de 30 cm, como el de las producciones de verdad: 4 caños y diagonales. */
@@ -1363,7 +1494,7 @@ function produccion(lote: Lote, g: THREE.Group, base: THREE.Matrix4, v: string, 
     const n = Math.max(2, Math.round(w / 1.4));
     for (let i = 0; i < n; i++) {
       const x = -w / 2 + 0.5 + ((w - 1) * i) / (n - 1);
-      lote.sumar("robotica", () => [new THREE.CylinderGeometry(0.12, 0.16, 0.32, 10), mate("#1b1b1d", { roughness: 0.5 })], en(base, x, H - 0.36, atras + 0.25), true);
+      lote.sumar("robotica", () => [new THREE.CylinderGeometry(0.12, 0.16, 0.32, 20), hierroNegro()], en(base, x, H - 0.36, atras + 0.25), true);
       lote.sumar("robotica-lente", () => [new THREE.CircleGeometry(0.11, 12).rotateX(Math.PI / 2), brillo(`#${marca.clone().lerp(new THREE.Color("#ffffff"), 0.35).getHexString()}`, 1.6)], en(base, x, H - 0.53, atras + 0.25), false);
       const haz = new THREE.Mesh(new THREE.ConeGeometry(0.9, H - alto - 0.5, 18, 1, true).translate(0, -(H - alto - 0.5) / 2, 0), new THREE.MeshBasicMaterial({ color: marca.clone().lerp(new THREE.Color("#ffffff"), 0.4), transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false }));
       haz.material.userData.haz = true;
@@ -1391,8 +1522,8 @@ function produccion(lote: Lote, g: THREE.Group, base: THREE.Matrix4, v: string, 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     const pw = Math.min(w - 0.4, 6);
-    g.add(caja(pw + 0.2, 0.3, 0.3, mate("#1b1b1d"), 0, alto, atras));
-    g.add(caja(pw + 0.2, 2.6, 0.12, mate("#1b1b1d"), 0, alto + 0.3, atras - 0.02));
+    g.add(caja(pw + 0.2, 0.3, 0.3, hierroNegro(), 0, alto, atras));
+    g.add(caja(pw + 0.2, 2.6, 0.12, hierroNegro(), 0, alto + 0.3, atras - 0.02));
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(pw, 2.4), new THREE.MeshStandardMaterial({ map: tex, emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: 0.9, roughness: 0.4 }));
     panel.material.userData.brillo = 0.9;
     panel.position.set(0, alto + 0.3 + 1.3, atras + 0.05);
@@ -1403,7 +1534,7 @@ function produccion(lote: Lote, g: THREE.Group, base: THREE.Matrix4, v: string, 
 
 /** Living: sofá, sillones y mesa ratona reales sobre una alfombra de terciopelo. */
 function living(lote: Lote, g: THREE.Group, base: THREE.Matrix4, v: string, w: number, d: number) {
-  g.add(caja(w, 0.012, d, materialPiso("terciopelo", { color: "#cbbfb1", roughness: 1 }, { soloRelieve: true })));
+  g.add(caja(w, 0.012, d, tela("#cbbfb1", "terciopelo")));
   const poner = (n: string, x: number, z: number, giro: number) => lote.sumarModelo(n, en(base, x, 0.012, z, giro));
   const sofa = v === "chester" ? "sofa-2" : v === "moderno" ? "sillon-lounge" : "sofa";
   const lado = v === "chester" ? "puff" : v === "moderno" ? "sillon-moderno" : "silla-tapizada";
@@ -1417,8 +1548,7 @@ function living(lote: Lote, g: THREE.Group, base: THREE.Matrix4, v: string, w: n
   ].every(Boolean);
   if (!ok) {
     // Mientras bajan los modelos: volúmenes simples.
-    const tela = mate("#cfc6ba", { roughness: 1 });
-    g.add(caja(Math.min(2, w * 0.6), 0.75, 0.85, tela, 0, 0, d / 2 - 0.5));
+    g.add(malla(new RoundedBoxGeometry(Math.min(2, w * 0.6), 0.75, 0.85, 3, 0.06), tela("#cfc6ba", "terciopelo"), 0, 0.375, d / 2 - 0.5));
   }
   if (v === "moderno" && modelo("planta-maceta")) lote.sumarModelo("planta-maceta", en(base, w / 2 - 0.4, 0.012, d / 2 - 0.4));
 }
@@ -1427,10 +1557,10 @@ function living(lote: Lote, g: THREE.Group, base: THREE.Matrix4, v: string, w: n
 function mesaAlta(lote: Lote, g: THREE.Group, base: THREE.Matrix4, v: string, r: number) {
   const H = 1.1;
   if (v === "madera") {
-    const negro = mate("#1f1e1d", { roughness: 0.5, metalness: 0.4 });
-    g.add(cilindro(0.28, 0.03, negro, 0, 0, 0, 24));
-    g.add(cilindro(0.035, H - 0.08, negro, 0, 0.03, 0, 12));
-    g.add(cilindro(r, 0.05, materialPiso("madera", { roughness: 0.55 }), 0, H - 0.05, 0, 32));
+    const negro = hierroNegro();
+    g.add(cilindro(0.28, 0.03, negro, 0, 0, 0, 32));
+    g.add(cilindro(0.035, H - 0.08, negro, 0, 0.03, 0, 16));
+    g.add(cilindro(r, 0.04, maderaReal("roble"), 0, H - 0.04, 0, 48));
   } else {
     // La funda: una curva de reloj de arena girada (como las de lycra de los eventos).
     const perfil = [
@@ -1445,7 +1575,7 @@ function mesaAlta(lote: Lote, g: THREE.Group, base: THREE.Matrix4, v: string, r:
       [r * 0.98, H],
       [0.001, H],
     ].map(([x, y]) => new THREE.Vector2(x, y));
-    const funda = new THREE.Mesh(new THREE.LatheGeometry(perfil, 36), mate("#fbfaf6", { roughness: 0.85 }));
+    const funda = new THREE.Mesh(new THREE.LatheGeometry(perfil, 48), tela("#f4f1ea"));
     funda.castShadow = funda.receiveShadow = true;
     g.add(funda);
   }
@@ -1460,14 +1590,14 @@ function escalera(g: THREE.Group, v: string, w: number, d: number) {
   const huella = d / n;
   const alzada = 0.17;
   const mat = materialPiso(v === "madera" ? "madera" : "marmol", { roughness: v === "madera" ? 0.6 : 0.3 });
-  const lateral = mate("#ece7df", { roughness: 0.8 });
+  const lateral = revoque("#ece7df");
   for (let i = 0; i < n; i++) {
     const z = d / 2 - huella * (i + 0.5);
     const alto = alzada * (i + 1);
     g.add(caja(w, alto - 0.03, huella, lateral, 0, 0, z));
     g.add(caja(w + 0.02, 0.03, huella + 0.02, mat, 0, alto - 0.03, z));
   }
-  const oro = mate("#c8a467", { metalness: 0.7, roughness: 0.3 });
+  const oro = doradoSilla();
   for (const sx of [-1, 1]) {
     const x = sx * (w / 2 - 0.05);
     for (let i = 0; i < n; i += 2) {
@@ -1496,7 +1626,10 @@ export function necesarios(salon: Salon): { modelos: string[]; texturas: string[
     m.add("mesa-redonda-madera");
     t.add("madera");
   }
-  if (hayMesas && salon.manteles === "lino") t.add("mantel");
+  // Manteles, almohadones y servilletas: el tejido real; la crossback es de nogal.
+  if (hayMesas) t.add("mantel");
+  if (hayMesas && (salon.sillas ?? "tiffany") === "crossback") t.add("nogal");
+  if (hayMesas && salon.manteles === "madera") ["roble", "nogal"].forEach((x) => t.add(x));
   const centro: Record<string, string> = { florero: "florero-1", candelabros: "candelabro", faroles: "faroles-velas" };
   if (hayMesas && centro[salon.centros ?? ""]) m.add(centro[salon.centros!]);
   const arana: Record<string, string> = { aranas: "arana-1", "aranas-velas": "arana-3", "faroles-colgantes": "arana-faroles" };
@@ -1504,8 +1637,10 @@ export function necesarios(salon: Salon): { modelos: string[]; texturas: string[
   for (const e of salon.elementos) {
     const v = varianteDe(e);
     if (e.tipo === "zona") t.add(pisoDeZona(e));
-    if (e.clase === "pista") t.add(v === "madera" ? "madera" : v === "marmol" ? "marmol" : "damero");
+    if (e.clase === "pista") t.add(v === "madera" ? "madera" : v === "marmol" ? "marmol" : v === "led" ? "pared" : "pista");
     if (e.clase === "barra") ["banqueta-barra", "botellas"].forEach((x) => m.add(x));
+    const tex: Partial<Record<Clase, string[]>> = { barra: ["nogal", "marmol"], escenario: ["nogal", "mantel"], dulce: ["mantel"], galeria: ["roble", "nogal"], alfombra: ["terciopelo"], entrada: ["terciopelo"], mesaalta: ["mantel", "roble"], arco: ["roble"], cartel: ["nogal"], luz: ["nogal"], pileta: ["marmol"] };
+    for (const x of tex[e.clase] ?? []) t.add(x);
     if (e.clase === "living") {
       t.add("terciopelo");
       const sofa = v === "chester" ? "sofa-2" : v === "moderno" ? "sillon-lounge" : "sofa";

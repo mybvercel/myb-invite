@@ -49,14 +49,23 @@ const METROS_TEXTURA: Record<string, number> = {
   grava: 1.6,
   arena: 3,
   pared: 3,
-  mantel: 0.8,
+  mantel: 0.45,
   terciopelo: 0.8,
   pileta: 1.2,
+  pista: 2,
+  roble: 1.2,
+  nogal: 1.2,
 };
+
+/** Las que traen oclusión (las juntas de las baldosas se oscurecen de verdad). */
+const CON_AO = new Set(["porcelanato", "marmol", "damero", "pista"]);
+
+/** Las que vienen giradas en la foto: el porcelanato está fotografiado en diagonal. */
+const GIRO_TEXTURA: Record<string, number> = { porcelanato: Math.PI / 4 };
 
 export type Parte = { geo: THREE.BufferGeometry; mat: THREE.Material };
 export type Modelo = { partes: Parte[]; tam: THREE.Vector3 };
-export type TexturaReal = { map: THREE.Texture; normal: THREE.Texture; rugosidad: THREE.Texture; metros: number };
+export type TexturaReal = { map: THREE.Texture; normal: THREE.Texture; rugosidad: THREE.Texture; ao: THREE.Texture | null; metros: number };
 
 const modelos = new Map<string, Modelo>();
 const texturas = new Map<string, TexturaReal>();
@@ -128,16 +137,20 @@ async function bajarModelo(nombre: string) {
 
 async function bajarTextura(nombre: string) {
   const l = new THREE.TextureLoader();
-  const [map, normal, rugosidad] = await Promise.all(["color", "normal", "rugosidad"].map((k) => l.loadAsync(`${BASE}/texturas/${nombre}_${k}.webp`)));
+  const claves = ["color", "normal", "rugosidad", ...(CON_AO.has(nombre) ? ["ao"] : [])];
+  const [map, normal, rugosidad, ao] = await Promise.all(claves.map((k) => l.loadAsync(`${BASE}/texturas/${nombre}_${k}.webp`)));
   const metros = METROS_TEXTURA[nombre] ?? 2;
   map.colorSpace = THREE.SRGBColorSpace;
-  for (const t of [map, normal, rugosidad]) {
+  for (const t of [map, normal, rugosidad, ao]) {
+    if (!t) continue;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
+    // La máxima que tenga la placa (three la limita): sin borroneo ni brillo que titila en los pisos lejanos.
+    t.anisotropy = 16;
     t.repeat.set(1 / metros, 1 / metros);
+    t.rotation = GIRO_TEXTURA[nombre] ?? 0;
     compartir(t);
   }
-  texturas.set(nombre, { map, normal, rugosidad, metros });
+  texturas.set(nombre, { map, normal, rugosidad, ao: ao ?? null, metros });
 }
 
 /** Baja lo que falte (modelos y texturas). Lo que no se pudo bajar queda con el dibujo por código. */

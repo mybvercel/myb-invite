@@ -15,3 +15,14 @@ Amazon Berkeley Objects (https://amazon-berkeley-objects.s3.amazonaws.com/index.
 Optimizados con glTF-Transform (meshopt + WebP).
 
 Puertas: diseñadas a medida por código (src/components/panel/puertas3d.ts), sin modelos externos.
+
+Texturas PBR (color, normal, rugosidad y oclusión a 1k, pasadas a WebP), Poly Haven, CC0:
+  porcelanato_*  Interior Tiles (interior_tiles), Charlotte Baglioni — https://polyhaven.com/a/interior_tiles
+                 (modificada: la junta oscura aclarada a pastina y la oclusión suavizada; se usa girada 45°)
+  marmol_*       Marble 01 (marble_01), Rob Tuytel — https://polyhaven.com/a/marble_01
+  damero_*       Floor Tiles 06 (floor_tiles_06), Rob Tuytel — https://polyhaven.com/a/floor_tiles_06
+  pista_*        Floor Tiles 06, Rob Tuytel (la misma foto llevada a blanco y negro para la pista de damero)
+  pared_*        Plastered Wall 04 (plastered_wall_04), Rob Tuytel — https://polyhaven.com/a/plastered_wall_04
+  mantel_*       Terlenka (terlenka), colormass y Rico Cilliers — https://polyhaven.com/a/terlenka
+  roble_*        White Oak Veneer (white_oak_veneer), Jenelle van Heerden — https://polyhaven.com/a/white_oak_veneer
+  nogal_*        Walnut Veneer (walnut_veneer), Jenelle van Heerden — https://polyhaven.com/a/walnut_veneer

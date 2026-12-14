@@ -70,7 +70,7 @@ function texturas(m: Mapas, fuerza = 3) {
     x.putImageData(img, 0, 0);
     const t = new THREE.CanvasTexture(c);
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
+    t.anisotropy = 16;
     return compartir(t);
   };
   const color = m.color
@@ -475,7 +475,7 @@ export function vitral(tipo: Vitral, proporcion = 0.6) {
   x.strokeRect(0, 0, W, H);
   const tex = compartir(new THREE.CanvasTexture(c));
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = 16;
   const mat = new THREE.MeshPhysicalMaterial({ map: tex, emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: 0.25, roughness: 0.15, transparent: true, opacity: 0.92, side: THREE.DoubleSide });
   mat.userData.brillo = 0.25;
   cache.set(clave, compartir(mat));
