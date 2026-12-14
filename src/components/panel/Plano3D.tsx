@@ -171,9 +171,11 @@ export function Plano3D({ salon, ocupacion, seleccion, onSeleccionar, onMover, o
     const hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1);
     const sol = new THREE.DirectionalLight(0xffffff, 2);
     sol.castShadow = true;
-    sol.shadow.mapSize.set(movil ? 1024 : 2048, movil ? 1024 : 2048);
+    // 4096 en la compu: con 2048 la sombra de una pared de 22 cm dejaba pasar una franja de luz en las esquinas.
+    sol.shadow.mapSize.set(movil ? 1024 : 4096, movil ? 1024 : 4096);
     sol.shadow.bias = -0.0004;
-    sol.shadow.normalBias = 0.03;
+    // Corrimiento chico: con 3 cm se colaba una franja de sol en las esquinas de las paredes.
+    sol.shadow.normalBias = 0.015;
     escena.add(hemi, sol, sol.target);
 
     // Luces de los focos: siempre las mismas, apagadas de día (así los materiales no se recompilan).

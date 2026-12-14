@@ -97,9 +97,15 @@ if (plano) {
   await dormir(600);
   await foto("cerca");
 }
+if (process.argv.includes("--arriba")) {
+  await clic("Desde arriba"); await dormir(900); await foto("arriba");
+  await clic("Perspectiva"); await dormir(600);
+}
 if (titileo) {
   // Lejos (la perspectiva de siempre) y cerca: cuadros iguales y con 1 mm de diferencia.
-  for (const [nombre, base] of [["lejos", null], ["cerca", plano]]) {
+  // Además: una esquina de cerca (paredes, zócalo, techo de pared) y el piso visto rasante de lejos.
+  const extra = await js(`(() => { const a = window.__pnl3d.armado.caja; return { esquina: { p: [a.x0 + 3.2, 2.2, a.z0 + 3.6], t: [a.x0 + 0.2, 1.2, a.z0 + 0.2] }, rasante: { p: [a.x1 - 1.5, 1.7, a.z1 - 1.5], t: [(a.x0 + a.x1) / 2 - 4, 0.2, (a.z0 + a.z1) / 2 - 3] } }; })()`);
+  for (const [nombre, base] of [["lejos", null], ["cerca", plano], ["esquina", extra.esquina], ["rasante", extra.rasante]]) {
     if (base) await camara(base.p.join(","), base.t.join(","));
     else await js(`(() => { const m = window.__pnl3d; m.camara.position.copy(window.__cam0.p); m.controles.target.copy(window.__cam0.t); m.controles.update(); m.dibujar(); return true; })()`);
     await dormir(500);

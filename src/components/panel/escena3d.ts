@@ -731,6 +731,9 @@ export function armarEscena(salon: Salon, op: Opciones): Escena {
       const corteA = esquina(p, "a") > 0 ? 0.016 : 0;
       const corteB = esquina(p, "b") < 0 ? PARED + 0.016 : 0;
       g.add(caja(L - corteA - corteB, 0.1, 0.016, zocalo, (corteA - corteB) / 2, SALON_Y, -s * 0.008));
+      // Cantonera en el rincón (como las de yeso de verdad): cierra la unión de las dos paredes,
+      // donde el mapa de sombras dejaba pasar un hilo de sol.
+      if (esquina(p, "b") > 0) g.add(caja(0.028, ALTO_PARED, 0.028, zocalo, L / 2 - 0.014, SALON_Y, -s * 0.014));
     }
     g.userData.bajo = ALTO_BAJA;
     grupo.add(g);
@@ -876,6 +879,20 @@ export function armarEscena(salon: Salon, op: Opciones): Escena {
   return { grupo, paredes, techo: objTecho, focos, caja: { x0: t.x0, z0: t.y0, x1: t.x1, z1: t.y1 }, golpes, ocultar, alturas, puertas };
 }
 
+/** Distancia de un punto al borde del salón (a la pared más cercana). */
+function distanciaAlBorde([x, y]: Pt, c: Pt[]) {
+  let m = Infinity;
+  for (let i = 0; i < c.length; i++) {
+    const [ax, ay] = c[i];
+    const [bx, by] = c[(i + 1) % c.length];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    m = Math.min(m, Math.hypot(x - ax - dx * t, y - ay - dy * t));
+  }
+  return m;
+}
+
 /** Lo que se pisa: si una pieza queda encima, se apoya arriba (a esta altura). */
 const PLATAFORMA: Partial<Record<Clase, number>> = { pista: 0.05, escenario: 0.6, alfombra: 0.015 };
 
@@ -926,6 +943,22 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
   const { afuera, hueco } = contornoPieza(e);
   const w = e.ancho;
   const d = e.largo;
+  /**
+   * Si un punto de la pieza (en sus coordenadas) queda libre: sin otra pieza encima (con margen
+   * `r`) y del mismo lado de la pared que la pieza. Lo que sobresale del plano (banquetas, escalones,
+   * árboles) se pone sólo si está libre: nada se atraviesa.
+   */
+  const libre = (x: number, z: number, r: number) => {
+    const p = new THREE.Vector3(x, 0, z).applyMatrix4(base);
+    if (dentro([p.x, p.z], contorno) !== adentro && !abierto) return false;
+    if (adentro && distanciaAlBorde([p.x, p.z], contorno) < r * 0.8) return false;
+    if (!adentro && distanciaAlBorde([p.x, p.z], contorno) < r * 0.8 + PARED) return false;
+    return salon.elementos.every((o) => {
+      if (o.id === e.id || o.tipo === "zona") return true;
+      const c = ocupa(o);
+      return p.x < c.x0 - r || p.x > c.x1 + r || p.z < c.y0 - r || p.z > c.y1 + r;
+    });
+  };
 
   if (e.tipo === "mesa") {
     const alto = 0.76;
@@ -962,17 +995,18 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
         if (s.cojin) lote.sumar(i < n ? "cojin-ocupado" : "cojin-libre", () => [s.cojin!, tela(i < n ? marca : "#ebe4d8")], mx);
       } else if (i < n) lote.sumar("cojin", cojin, en(base, x, 0.47, z, rot));
       // El cubierto delante de cada silla, sobre el mantel: bajo plato, plato, servilleta, copa, tenedor y cuchillo.
-      const px = x + Math.cos(ang) * 0.34;
-      const pz = z + Math.sin(ang) * 0.34;
+      // El plato a 19 cm del borde (no sobre el canto del mantel, donde la tela cae y lo cruzaba).
+      const px = x + Math.cos(ang) * 0.465;
+      const pz = z + Math.sin(ang) * 0.465;
       const sobre = alto + (manteles === "madera" ? 0 : 0.002);
-      lote.sumar("bajo-plato", () => [bajoPlato(), doradoSilla()], en(base, px, sobre, pz, rot), false);
+      lote.sumar("bajo-plato", () => [bajoPlato(), metal("oroViejo")], en(base, px, sobre, pz, rot), false);
       lote.sumar("plato", () => [plato(), porcelana()], en(base, px, sobre + 0.0045, pz, rot), false);
       lote.sumar("servilleta", () => [servilleta(), tela("#f6f3ee")], en(base, px, sobre + 0.0105, pz, rot), false);
       const lx = -Math.sin(ang);
       const lz = Math.cos(ang);
-      lote.sumar("tenedor", () => [cubierto(0.19), metal("acero")], en(base, px + lx * 0.19, sobre + 0.0005, pz + lz * 0.19, rot), false);
-      lote.sumar("cuchillo", () => [cubierto(0.22), metal("acero")], en(base, px - lx * 0.19, sobre + 0.0005, pz - lz * 0.19, rot), false);
-      lote.sumar("copa", () => [copa(), cristal()], en(base, px + Math.cos(ang + 1.15) * 0.2, sobre, pz + Math.sin(ang + 1.15) * 0.2), false);
+      lote.sumar("tenedor", () => [cubierto(0.19), metal("acero")], en(base, px + lx * 0.165, sobre + 0.0005, pz + lz * 0.165, rot), false);
+      lote.sumar("cuchillo", () => [cubierto(0.22), metal("acero")], en(base, px - lx * 0.165, sobre + 0.0005, pz - lz * 0.165, rot), false);
+      lote.sumar("copa", () => [copa(), cristal()], en(base, px + Math.cos(ang + 1.25) * 0.19, sobre, pz + Math.sin(ang + 1.25) * 0.19), false);
     });
     // Centro de mesa.
     if (Math.min(w, d) >= 0.85) {
@@ -982,11 +1016,13 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
       for (const [cx, cz] of puntos) {
         if (centros === "bajos") {
           // Un cuenco bajo de vidrio y una bocha de flores: al centro más alta, hacia afuera más baja.
-          lote.sumar("cuenco", () => [new THREE.LatheGeometry([[0.0005, 0], [0.07, 0], [0.11, 0.04], [0.12, 0.075], [0.115, 0.076], [0.105, 0.042], [0.066, 0.006], [0.0005, 0.006]].map(([a, b]) => new THREE.Vector2(a, b)), 28), cristal()], en(base, cx, alto + 0.002, cz), false);
+          // En mesas angostas, más chico: nunca encima de los platos.
+          const ec = Math.max(0.55, Math.min(1, (Math.min(w, d) - 0.55) / 0.6));
+          lote.sumar("cuenco", () => [new THREE.LatheGeometry([[0.0005, 0], [0.07, 0], [0.11, 0.04], [0.12, 0.075], [0.115, 0.076], [0.105, 0.042], [0.066, 0.006], [0.0005, 0.006]].map(([a, b]) => new THREE.Vector2(a, b)), 28), cristal()], en(base, cx, alto + 0.002, cz, 0, ec), false);
           for (let k = 0; k < 12; k++) {
-            const anillo = k < 1 ? 0 : k < 6 ? 0.075 : 0.14;
+            const anillo = (k < 1 ? 0 : k < 6 ? 0.075 : 0.14) * ec;
             const a = k * 1.13;
-            flor(lote, base, cx + Math.cos(a) * anillo, alto + 0.05 + (0.14 - anillo) * 0.35, cz + Math.sin(a) * anillo, e.principal ? "blancas" : k % 4 === 3 ? "blancas" : "rosas", k, 1.05 - anillo);
+            flor(lote, base, cx + Math.cos(a) * anillo, alto + (0.05 + (0.14 * ec - anillo) * 0.35) * ec, cz + Math.sin(a) * anillo, e.principal ? "blancas" : k % 4 === 3 ? "blancas" : "rosas", k, (1.05 - anillo) * ec);
           }
         } else if (centros === "altos") {
           lote.sumar("pie-alto", () => [new THREE.LatheGeometry([[0.0005, 0], [0.08, 0], [0.085, 0.01], [0.03, 0.05], [0.014, 0.15], [0.012, 0.62], [0.05, 0.68], [0.06, 0.7], [0.0005, 0.7]].map(([x, y]) => new THREE.Vector2(x, y)), 20).translate(0, -0.35, 0), doradoSilla()], en(base, cx, alto + 0.35, cz), true);
@@ -1019,17 +1055,16 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
     g.add(lamina(afuera, materialPiso(pisoDeZona(e)), 0.008));
     if (e.clase === "exterior") {
       const v = varianteDe(e);
-      // Un árbol no puede caer encima de otra pieza (una galería, una mesa, una pileta): ese no se planta.
-      const libre = (x: number, z: number, r: number) => {
+      // Un árbol no puede caer encima de otra pieza (una galería, una mesa) ni cruzar la pared: ese no se planta.
+      const galerias = salon.elementos.filter((o) => o.clase === "galeria");
+      const bajoGaleria = (x: number, z: number, r: number) => {
         const p = new THREE.Vector3(x, 0, z).applyMatrix4(base);
-        return salon.elementos.every((o) => {
-          if (o.id === e.id || (o.tipo === "zona" && o.clase === "exterior")) return true;
+        return galerias.some((o) => {
           const c = ocupa(o);
-          const m = r * 0.75;
-          return p.x < c.x0 - m || p.x > c.x1 + m || p.z < c.y0 - m || p.z > c.y1 + m;
+          return p.x > c.x0 - r && p.x < c.x1 + r && p.z > c.y0 - r && p.z < c.y1 + r;
         });
       };
-      if (v !== "sin") for (const a of arbolesDe(e)) if (dentro([a.x, a.y], afuera) && libre(a.x, a.y, a.r)) arbol(lote, base, a.x, a.y, v === "palmeras" ? "palmera" : v === "olivos" ? "olivo" : "copa", a.r);
+      if (v !== "sin") for (const a of arbolesDe(e)) if (dentro([a.x, a.y], afuera) && libre(a.x, a.y, a.r * 0.75) && !bajoGaleria(a.x, a.y, a.r * 0.75)) arbol(lote, base, a.x, a.y, v === "palmeras" ? "palmera" : v === "olivos" ? "olivo" : "copa", a.r);
     } else if (e.clase === "galeria") {
       const madera = maderaReal("roble", "mate");
       const h = 2.6;
@@ -1076,20 +1111,23 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
       const deck = maderaReal("nogal");
       g.add(volumen(afuera, alto, [deck, tela("#1d1b1a")]));
       // Escalones al frente (del lado curvo o del lado +z).
-      for (let k = 0; k < 2; k++) g.add(malla(new RoundedBoxGeometry(1.4, alto - (k + 1) * 0.2, 0.3, 2, 0.01), deck, 0, (alto - (k + 1) * 0.2) / 2, d / 2 + (forma === "semicirculo" ? d / 2 : 0) + 0.15 + k * 0.3));
+      const zEsc = d / 2 + (forma === "semicirculo" ? d / 2 : 0);
+      if (libre(0, zEsc + 0.3, 0.3)) for (let k = 0; k < 2; k++) g.add(malla(new RoundedBoxGeometry(1.4, alto - (k + 1) * 0.2, 0.3, 2, 0.01), deck, 0, (alto - (k + 1) * 0.2) / 2, zEsc + 0.15 + k * 0.3));
       for (const sx of [-1, 1]) g.add(malla(new RoundedBoxGeometry(0.45, 1.1, 0.4, 2, 0.015), pintura("#1c1b1a", "satinada"), sx * (w / 2 - 0.4), alto + 0.55, -d / 2 + 0.4));
       produccion(lote, g, base, varianteDe(e), w, d, alto, marca, focos, e);
       break;
     }
     case "dj": {
-      g.add(malla(new RoundedBoxGeometry(w, 1.05, d, 2, 0.012), pintura("#161514", "laca"), 0, 0.525, 0));
-      const frente = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.9, 0.6), brillo(`#${marca.getHexString()}`, 0.5));
+      // La cabina y los bafles entran en su lugar del plano (antes los bafles quedaban afuera y podían pisar otra pieza).
+      const wb = Math.max(1, w - 1.1);
+      g.add(malla(new RoundedBoxGeometry(wb, 1.05, d, 2, 0.012), pintura("#161514", "laca"), 0, 0.525, 0));
+      const frente = new THREE.Mesh(new THREE.PlaneGeometry(wb * 0.9, 0.6), brillo(`#${marca.getHexString()}`, 0.5));
       frente.position.set(0, 0.55, d / 2 + 0.005);
       g.add(frente);
-      g.add(malla(new RoundedBoxGeometry(w * 0.6, 0.04, d * 0.4, 2, 0.008), metal("negro"), 0, 1.07, 0));
-      for (const sx of [-1, 1]) g.add(malla(new RoundedBoxGeometry(0.5, 1.6, 0.45, 2, 0.015), pintura("#1c1b1a", "satinada"), sx * (w / 2 + 0.35), 0.8, 0));
+      g.add(malla(new RoundedBoxGeometry(wb * 0.6, 0.04, d * 0.4, 2, 0.008), metal("negro"), 0, 1.07, 0));
+      for (const sx of [-1, 1]) g.add(malla(new RoundedBoxGeometry(0.5, 1.6, Math.min(0.45, d), 2, 0.015), pintura("#1c1b1a", "satinada"), sx * (w / 2 - 0.25), 0.8, 0));
       focos.push({ x: e.x, y: y0 + 1.5, z: e.y, peso: 0.5 });
-      if (varianteDe(e) === "truss") produccion(lote, g, base, "truss", w + 1.4, d, 0, marca, focos, e);
+      if (varianteDe(e) === "truss") produccion(lote, g, base, "truss", w, d, 0, marca, focos, e);
       break;
     }
     case "barra": {
@@ -1099,7 +1137,10 @@ function armarPieza(ctx: Ctx, grupo: THREE.Group, e: Elemento, y0Forzado?: numbe
       // Banquetas reales del lado de los invitados y botellas de verdad atrás.
       if (forma === "rect" && modelo("banqueta-barra")) {
         const n = Math.max(1, Math.floor((w - 0.3) / 0.65));
-        for (let i = 0; i < n; i++) lote.sumarModelo("banqueta-barra", en(base, -((n - 1) * 0.65) / 2 + i * 0.65, 0, d / 2 + 0.38));
+        for (let i = 0; i < n; i++) {
+          const x = -((n - 1) * 0.65) / 2 + i * 0.65;
+          if (libre(x, d / 2 + 0.38, 0.2)) lote.sumarModelo("banqueta-barra", en(base, x, 0, d / 2 + 0.38));
+        }
       }
       if (forma === "rect" && modelo("botellas")) {
         const n = Math.max(1, Math.floor(w / 0.9));

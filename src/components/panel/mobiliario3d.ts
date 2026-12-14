@@ -403,8 +403,8 @@ export const plato = () =>
     ),
   );
 
-/** Bajo plato (el de sitio), de 32 cm. */
-export const bajoPlato = () => geometria("bajo-plato", () => torneado([[0.0005, 0], [0.155, 0], [0.162, 0.004], [0.158, 0.007], [0.14, 0.004], [0.0005, 0.004]], 32));
+/** Bajo plato (el de sitio), de 30 cm. */
+export const bajoPlato = () => geometria("bajo-plato", () => uvMetros(torneado([[0.0005, 0], [0.143, 0], [0.15, 0.004], [0.146, 0.007], [0.13, 0.004], [0.0005, 0.004]], 48)));
 
 /** Copa de vino: pie, tallo y cáliz abierto. */
 export const copa = () =>
