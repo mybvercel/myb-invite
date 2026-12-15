@@ -7,14 +7,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * entero desde el segundo 0 para cualquier invitado (no hace falta sesión).
  * Para que suene al instante del toque en la funda, el tema se precarga en
  * silencio apenas abre la página (el sonido no se puede sin un toque, pero un
- * video mudo sí): queda cargado, pausado en el segundo 0, y el toque sólo le
- * sube el volumen y le da play. Después el disco y el botón redondo pausan o
+ * video mudo sí) y sigue corriendo mudo, volviendo al 0 cada tanto: el toque sólo
+ * le sube el volumen. Reanudar desde una pausa tardaba casi un segundo. Después el disco y el botón redondo pausan o
  * reanudan. Al terminar, vuelve a empezar.
  */
 
 type Jugador = {
   playVideo: () => void; pauseVideo: () => void; seekTo: (s: number, adelante: boolean) => void;
-  getPlayerState: () => number; getCurrentTime: () => number; mute: () => void; unMute: () => void; setVolume: (v: number) => void; destroy: () => void;
+  getPlayerState: () => number; getCurrentTime: () => number; setPlaybackQuality: (q: string) => void; mute: () => void; unMute: () => void; setVolume: (v: number) => void; destroy: () => void;
 };
 type Yt = { Player: new (el: HTMLElement, op: unknown) => Jugador };
 declare global { interface Window { YT?: Yt; onYouTubeIframeAPIReady?: () => void } }
@@ -36,13 +36,13 @@ export function usarYoutube(video?: string) {
   const host = useRef<HTMLDivElement>(null);
   const jugador = useRef<Jugador | null>(null);
   const pendiente = useRef(false);
-  const precarga = useRef(false);   // mudo y cargando: apenas suena, se pausa en el 0
+  const muda = useRef(false);   // corre sin volumen, esperando el primer toque
   const [suena, setSuena] = useState(false);
 
   useEffect(() => {
     const caja = host.current;
     if (!video || !caja) return;
-    let vivo = true;
+    let vivo = true, vuelta = 0;
     const el = document.createElement("div");
     caja.appendChild(el);
     conApi((yt) => {
@@ -54,34 +54,37 @@ export function usarYoutube(video?: string) {
           onReady: () => {
             jugador.current = j;
             if (pendiente.current) { j.unMute(); j.seekTo(0, true); j.playVideo(); return; }
-            precarga.current = true; j.mute(); j.playVideo();
+            muda.current = true; j.mute(); j.setPlaybackQuality("tiny"); j.playVideo();
+            // Mudo no gasta nada que se note, pero no se aleja del principio: así el toque encuentra el segundo 0 ya cargado.
+            vuelta = window.setInterval(() => { if (muda.current && j.getCurrentTime() > 12) j.seekTo(0, true); }, 1000);
           },
           onStateChange: (e: { data: number }) => {
-            if (e.data === 1 && precarga.current) { precarga.current = false; j.pauseVideo(); j.seekTo(0, true); return; }
-            setSuena(e.data === 1);
+            setSuena(e.data === 1 && !muda.current);
             if (e.data === 0) { j.seekTo(0, true); j.playVideo(); }   // terminó: otra vez desde el principio
           },
         },
       });
     });
-    return () => { vivo = false; try { jugador.current?.destroy(); } catch { /* ya no existe */ } jugador.current = null; caja.replaceChildren(); };
+    return () => { vivo = false; clearInterval(vuelta); try { jugador.current?.destroy(); } catch { /* ya no existe */ } jugador.current = null; caja.replaceChildren(); };
   }, [video]);
 
   /** Arranca desde el segundo 0 (se llama desde el toque en la funda). */
   const tocar = useCallback(() => {
     const j = jugador.current;
     if (!j) { pendiente.current = true; return; }
-    precarga.current = false;
+    const eraMuda = muda.current;
+    muda.current = false;
     j.unMute(); j.setVolume(100);
     if (j.getCurrentTime() > 0.4) j.seekTo(0, true);
     j.playVideo();
+    if (eraMuda && j.getPlayerState() === 1) setSuena(true);   // ya estaba corriendo: el estado no cambia, así que se avisa a mano
   }, []);
   const alternar = useCallback(() => {
     const j = jugador.current;
     if (!j) { pendiente.current = true; return; }
-    precarga.current = false;
+    if (muda.current) { tocar(); return; }
     if (j.getPlayerState() === 1) j.pauseVideo(); else { j.unMute(); j.playVideo(); }
-  }, []);
+  }, [tocar]);
 
   return { host, suena, tocar, alternar };
 }
