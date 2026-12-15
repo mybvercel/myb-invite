@@ -5,13 +5,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 /**
  * Música de fondo con el reproductor de YouTube escondido: suena el tema
  * entero desde el segundo 0 para cualquier invitado (no hace falta sesión).
- * El primer sonido sale del toque en la funda; después el disco y el botón
- * redondo pausan o reanudan. Al terminar, vuelve a empezar.
+ * Para que suene al instante del toque en la funda, el tema se precarga en
+ * silencio apenas abre la página (el sonido no se puede sin un toque, pero un
+ * video mudo sí): queda cargado, pausado en el segundo 0, y el toque sólo le
+ * sube el volumen y le da play. Después el disco y el botón redondo pausan o
+ * reanudan. Al terminar, vuelve a empezar.
  */
 
 type Jugador = {
   playVideo: () => void; pauseVideo: () => void; seekTo: (s: number, adelante: boolean) => void;
-  getPlayerState: () => number; destroy: () => void;
+  getPlayerState: () => number; getCurrentTime: () => number; mute: () => void; unMute: () => void; setVolume: (v: number) => void; destroy: () => void;
 };
 type Yt = { Player: new (el: HTMLElement, op: unknown) => Jugador };
 declare global { interface Window { YT?: Yt; onYouTubeIframeAPIReady?: () => void } }
@@ -33,6 +36,7 @@ export function usarYoutube(video?: string) {
   const host = useRef<HTMLDivElement>(null);
   const jugador = useRef<Jugador | null>(null);
   const pendiente = useRef(false);
+  const precarga = useRef(false);   // mudo y cargando: apenas suena, se pausa en el 0
   const [suena, setSuena] = useState(false);
 
   useEffect(() => {
@@ -47,8 +51,13 @@ export function usarYoutube(video?: string) {
         width: "220", height: "220", videoId: video,
         playerVars: { playsinline: 1, controls: 0, rel: 0, disablekb: 1, fs: 0, modestbranding: 1, iv_load_policy: 3 },
         events: {
-          onReady: () => { jugador.current = j; if (pendiente.current) { j.seekTo(0, true); j.playVideo(); } },
+          onReady: () => {
+            jugador.current = j;
+            if (pendiente.current) { j.unMute(); j.seekTo(0, true); j.playVideo(); return; }
+            precarga.current = true; j.mute(); j.playVideo();
+          },
           onStateChange: (e: { data: number }) => {
+            if (e.data === 1 && precarga.current) { precarga.current = false; j.pauseVideo(); j.seekTo(0, true); return; }
             setSuena(e.data === 1);
             if (e.data === 0) { j.seekTo(0, true); j.playVideo(); }   // terminó: otra vez desde el principio
           },
@@ -62,12 +71,16 @@ export function usarYoutube(video?: string) {
   const tocar = useCallback(() => {
     const j = jugador.current;
     if (!j) { pendiente.current = true; return; }
-    j.seekTo(0, true); j.playVideo();
+    precarga.current = false;
+    j.unMute(); j.setVolume(100);
+    if (j.getCurrentTime() > 0.4) j.seekTo(0, true);
+    j.playVideo();
   }, []);
   const alternar = useCallback(() => {
     const j = jugador.current;
     if (!j) { pendiente.current = true; return; }
-    if (j.getPlayerState() === 1) j.pauseVideo(); else j.playVideo();
+    precarga.current = false;
+    if (j.getPlayerState() === 1) j.pauseVideo(); else { j.unMute(); j.playVideo(); }
   }, []);
 
   return { host, suena, tocar, alternar };

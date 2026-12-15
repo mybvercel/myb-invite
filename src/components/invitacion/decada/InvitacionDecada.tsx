@@ -135,6 +135,9 @@ function Funda({ numero, nombre, fecha, saludo, alAbrir }: { numero: string; nom
 function Confirmar({ datos, personal }: { datos: Datos; personal?: Personal }) {
   const r = usarRsvp({ slug: datos.slug, personal });
   const [nota, setNota] = useState("");
+  const [dieta, setDieta] = useState("");
+  // La dieta viaja al principio del mensaje (el panel lo muestra entero).
+  const mensaje = (d: string, n: string) => [d.trim() && `Dietary: ${d.trim()}`, n.trim() && `Note: ${n.trim()}`].filter(Boolean).join(" · ");
   // El destello sólo al confirmar ahora, no al volver con la respuesta ya dada.
   const [yaEstaba] = useState(r.enviado);
   const titulo = useRef<HTMLParagraphElement>(null);
@@ -152,7 +155,9 @@ function Confirmar({ datos, personal }: { datos: Datos; personal?: Personal }) {
         {/* El regalo se menciona recién acá, cuando ya confirmó. */}
         <div className="dc-regalo">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5h16v10H4ZM3 7h18v3.5H3ZM12 7v13.5M12 7c-1.5-4-6-4-5.5-1.5C6.8 7 9 7 12 7Zm0 0c1.5-4 6-4 5.5-1.5C17.2 7 15 7 12 7Z" /></svg>
-          <p>If you&apos;re thinking about getting me something, I&apos;d much rather you help me cover some of the house expenses.</p>
+          <p>Your presence is the biggest gift ever! But if you&apos;d still like to get me something, I&apos;d really appreciate a little contribution towards the celebration expenses instead.</p>
+          <p>Please contact Victoria for the details <a href="tel:+61401016063">+61 0401016063</a></p>
+          <p>Thank you xx</p>
           {pago && <a className="dc-boton" href={pago} target="_blank" rel="noopener noreferrer">Contribute</a>}
         </div>
         {!yaEstaba && <Destello ancla={titulo} />}
@@ -171,8 +176,12 @@ function Confirmar({ datos, personal }: { datos: Datos; personal?: Personal }) {
         </label>
       )}
       <label className="dc-campo">
+        <span>Any dietary requirements</span>
+        <input value={dieta} maxLength={120} onChange={(e) => { setDieta(e.target.value); r.setMensaje(mensaje(e.target.value, nota)); }} placeholder="Vegetarian, allergies… (optional)" />
+      </label>
+      <label className="dc-campo">
         <span>A note for Valentina</span>
-        <textarea rows={3} maxLength={300} value={nota} onChange={(e) => { setNota(e.target.value); r.setMensaje(e.target.value.trim()); }} placeholder="Optional" />
+        <textarea rows={3} maxLength={250} value={nota} onChange={(e) => { setNota(e.target.value); r.setMensaje(mensaje(dieta, e.target.value)); }} placeholder="Optional" />
       </label>
       {r.falta && !r.nombre.trim() && <p className="dc-aviso">Please add your name.</p>}
       {r.errorEnvio && <p role="alert" className="dc-aviso">Your reply didn&apos;t go through. Please try again.</p>}
@@ -196,6 +205,19 @@ export default function InvitacionDecada({ invitacion, personal }: { invitacion:
   // Con video de YouTube manda ese reproductor (oculto); si no, el mp3 de siempre.
   const m = e.youtube ? yt : audio;
   const hayMusica = Boolean(e.youtube) || Boolean(invitacion.musica);
+  // El navegador sólo deja sonar con un toque: la canción arranca en el primero (el de la funda), desde el segundo 0 y sin esperar a la animación.
+  // Se reintenta en cada toque hasta que suena una vez; si después la pausan, no se vuelve a forzar.
+  const tocar = useRef(m.tocar);
+  tocar.current = m.tocar;
+  const yaSono = useRef(false);
+  useEffect(() => { if (m.suena) yaSono.current = true; }, [m.suena]);
+  useEffect(() => {
+    if (!hayMusica) return;
+    const arrancar = () => { if (!yaSono.current) tocar.current(); };
+    const toques = ["pointerup", "touchend", "click", "keydown"] as const;
+    toques.forEach((t) => addEventListener(t, arrancar, { capture: true, passive: true }));
+    return () => toques.forEach((t) => removeEventListener(t, arrancar, { capture: true }));
+  }, [hayMusica]);
   const lugar = invitacion.lugares![0];
   const fecha = parsearFecha(invitacion.fecha);
   const cuenta = usarCuenta(invitacion.fecha, lugar.hora);
@@ -233,7 +255,7 @@ export default function InvitacionDecada({ invitacion, personal }: { invitacion:
     <Abierta.Provider value={abierta}>
       <main className="inv-columna cm dc" data-abierta={abierta} lang="en">
         {/* En el celular la animación de la funda va primero: la música y el resto arrancan cuando termina. */}
-        <Funda numero={numero} nombre={nombre} fecha={fechaFunda} saludo={personal?.saludo} alAbrir={() => setTimeout(() => { setAbierta(true); m.tocar(); }, 2150)} />
+        <Funda numero={numero} nombre={nombre} fecha={fechaFunda} saludo={personal?.saludo} alAbrir={() => setTimeout(() => setAbierta(true), 2150)} />
         {!e.youtube && invitacion.musica && <audio ref={audio.audio} src={invitacion.musica} loop preload="auto" onPlay={() => audio.setSuena(true)} onPause={() => audio.setSuena(false)} />}
 
         {/* ── 1. Apertura ── */}
