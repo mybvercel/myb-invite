@@ -476,6 +476,13 @@ function Ficha({ inv, candidatos, editar, borrar, unirCon, cerrar, completo, otr
             {c}
           </label>
         ))}
+        {/* Lo que el invitado escribió con sus palabras ("Vegetarian, no nuts"): se ve entero acá. */}
+        {inv.comidas.filter((c) => !(COMIDAS as readonly string[]).includes(c)).map((c) => (
+          <label key={c} className="pnl-check">
+            <input type="checkbox" checked onChange={() => editar({ comidas: inv.comidas.filter((x) => x !== c) })} />
+            {c}
+          </label>
+        ))}
       </fieldset>
 
       {completo && inv.personas > 1 && (

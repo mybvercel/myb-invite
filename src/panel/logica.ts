@@ -120,6 +120,18 @@ export function conMiembro(inv: Invitado, id: string, cambio: Partial<Miembro>):
 
    Es idempotente: se puede correr en cada lectura sin duplicar nada. */
 
+/**
+ * Lo que el invitado escribió en el mensaje. Las invitaciones con campo de dieta
+ * mandan "Dietary: … · Note: …" (la base no tiene columna aparte): la dieta pasa
+ * a ser una comida más del panel y la nota va a las notas de la ficha.
+ */
+export function leerMensaje(mensaje = ""): { dieta: string; nota: string } {
+  const m = mensaje.trim();
+  const dieta = m.match(/^Dietary:\s*([\s\S]*?)(?:\s·\sNote:|$)/)?.[1].trim() ?? "";
+  const nota = m.match(/(?:^|\s·\s)Note:\s*([\s\S]*)$/)?.[1].trim();
+  return { dieta, nota: nota ?? (dieta ? "" : m) };
+}
+
 export function mezclarConfirmaciones(doc: DocPanel, confirmaciones: Confirmacion[]): Invitado[] {
   const invitados = doc.invitados.map((i) => ({ ...i }));
   const porAlias = new Map<string, Invitado>();
@@ -175,7 +187,13 @@ export function mezclarConfirmaciones(doc: DocPanel, confirmaciones: Confirmacio
 
     inv.estado = c.asiste ? "confirmado" : "no-viene";
     if (c.asiste) inv.personas = Math.max(1, c.acompanantes);
-    inv.comidas = c.comidas;
+    const { dieta, nota } = leerMensaje(c.mensaje);
+    inv.comidas = dieta
+      ? [...c.comidas.filter((x) => x !== "Sin restricciones"), dieta.length > 40 ? `${dieta.slice(0, 39)}…` : dieta]
+      : c.comidas;
+    // Lo del invitado se suma a las notas sin pisar lo que haya escrito el organizador.
+    const delInvitado = [dieta.length > 40 && `Dietary: ${dieta}`, nota].filter(Boolean).join("\n");
+    if (delInvitado && !inv.notas.includes(delInvitado)) inv.notas = inv.notas ? `${inv.notas}\n${delInvitado}` : delInvitado;
     if (c.cancion) inv.cancion = c.cancion;
     inv.rsvp = c.enviada;
     if (!inv.alias.includes(clave)) inv.alias.push(clave);

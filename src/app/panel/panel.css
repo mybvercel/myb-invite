@@ -1263,3 +1263,13 @@ body:has(.pnl--base-noche) { background: #141512; }
 .pnl-etiqueta--separados { border-color: color-mix(in srgb, var(--alerta) 50%, transparent); }
 .pnl-mesa__ocupante-fila { text-align: left; }
 .pnl-mesa__ocupante-fila > span:first-child { flex: 1; min-width: 0; }
+
+/* Clave con botón para verla */
+.pnl-clave { position: relative; display: block; }
+.pnl-clave input { width: 100%; padding-right: 3rem; }
+.pnl-clave__ojo { position: absolute; inset: 0 0 0 auto; width: 2.9rem; display: grid; place-items: center; background: none; border: 0; color: var(--tinta-2); cursor: pointer; }
+.pnl-clave__ojo:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+
+/* En la fila manda el nombre: la marca de comida es la que se achica */
+.pnl-tabla__nombre .pnl-tabla__nombre-texto { flex: 0 0 auto; max-width: 62%; }
+.pnl-tabla__nombre .pnl-marca--suave { flex: 0 1 auto; min-width: 2.4rem; }
