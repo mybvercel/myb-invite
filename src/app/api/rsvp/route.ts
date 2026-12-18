@@ -2,6 +2,7 @@ import { PREFIJO_VISTA } from "@/lib/personalizar";
 import { buscarInvitacion } from "@/invitaciones";
 import { leerPanel } from "@/lib/panel-almacen";
 import { demasiadoSeguido, guardar, listar, puedeVerLista, validar } from "@/lib/rsvp";
+import { motor } from "@/lib/rsvp-almacen";
 
 /** Escribe en disco: nunca se prerenderiza ni se cachea. */
 export const dynamic = "force-dynamic";
@@ -51,9 +52,20 @@ export async function POST(pedido: Request) {
     if (datos.familia) return Response.json({ error: "No pudimos guardar tu confirmación" }, { status: 500 });
   }
 
+  /* Nunca un "listo" falso: sin base de datos lo guardado en memoria se borra
+     solo, y con una clienta real eso es perder invitados. Mejor que el
+     invitado vea el error y vuelva a intentar. Las demos sí siguen andando. */
+  if (motor() === "memoria" && buscarInvitacion(revisado.slug)?.origen === "cliente") {
+    console.error(`rsvp sin base: ${revisado.slug} · ${datos.nombre}`);
+    return Response.json({ error: "No pudimos guardar tu confirmación" }, { status: 503 });
+  }
+
   try {
     await guardar(revisado.slug, revisado.datos);
-  } catch {
+    // Rastro en los registros de Vercel, además de la base.
+    console.info(`rsvp guardada: ${revisado.slug} · ${datos.nombre} · ${datos.asiste ? `viene (${datos.acompanantes})` : "no viene"}`);
+  } catch (err) {
+    console.error(`rsvp NO guardada: ${revisado.slug} · ${datos.nombre}`, err);
     // El invitado no tiene por qué enterarse de un problema de disco, pero
     // tampoco le podemos decir que quedó confirmado si no se guardó.
     return Response.json({ error: "No pudimos guardar tu confirmación" }, { status: 500 });
